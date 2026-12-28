@@ -1,0 +1,97 @@
+{
+  "grade_level": 1,
+  "file_id": "math-operations",
+  "exercises": [
+    {
+      "exercise_id": "g1-math-ops-001",
+      "skill_id": "math.add_sub.within_20",
+      "difficulty": "easier",
+      "response_mode": "paper_photo",
+      "prompt_text": "Write on paper and solve: 7 + 5 = ___",
+      "read_aloud_text": "Seven plus five equals what number?",
+      "paper_layout_hint": "Write the equation and your answer clearly on one line.",
+      "expected_answer": {
+        "value": 12,
+        "accept_strategies": ["counting_on", "make_ten"]
+      },
+      "handwriting_focus": {
+        "target_characters": ["1", "2"],
+        "watch_reversals": ["2"]
+      },
+      "remediation_id": "rem-digit-2"
+    },
+    {
+      "exercise_id": "g1-math-ops-002",
+      "skill_id": "math.add_sub.within_20",
+      "difficulty": "standard",
+      "response_mode": "paper_photo",
+      "prompt_text": "Write on paper and solve: 14 - 6 = ___",
+      "read_aloud_text": "Fourteen minus six equals what number?",
+      "paper_layout_hint": "Write the subtraction sentence and answer neatly.",
+      "expected_answer": {
+        "value": 8,
+        "accept_strategies": ["counting_back", "fact_family"]
+      },
+      "handwriting_focus": {
+        "target_characters": ["8"],
+        "watch_reversals": []
+      },
+      "remediation_id": "rem-digit-8"
+    },
+    {
+      "exercise_id": "g1-math-ops-003",
+      "skill_id": "math.missing_addend.within_20",
+      "difficulty": "standard",
+      "response_mode": "paper_photo",
+      "prompt_text": "Write on paper and find the missing number: 8 + ___ = 11",
+      "read_aloud_text": "Eight plus what number equals eleven?",
+      "paper_layout_hint": "Write the full equation with the missing number in the blank.",
+      "expected_answer": {
+        "value": 3,
+        "accept_strategies": ["counting_on", "make_ten"]
+      },
+      "handwriting_focus": {
+        "target_characters": ["3"],
+        "watch_reversals": ["3"]
+      },
+      "remediation_id": "rem-digit-3"
+    },
+    {
+      "exercise_id": "g1-math-ops-004",
+      "skill_id": "math.word_problems.within_20",
+      "difficulty": "standard",
+      "response_mode": "paper_photo",
+      "prompt_text": "Mia has 6 apples and gets 4 more. Write an equation and answer on paper: How many apples does she have in all?",
+      "read_aloud_text": "Mia has six apples and gets four more. How many apples does she have in all?",
+      "paper_layout_hint": "Write the addition equation (6 + 4 = ___) and the answer with 'apples'.",
+      "expected_answer": {
+        "value": 10,
+        "unit": "apples",
+        "equation": "6 + 4 = 10"
+      },
+      "handwriting_focus": {
+        "target_characters": ["1", "0", "6", "4"],
+        "watch_reversals": ["6"]
+      },
+      "remediation_id": "rem-digit-6"
+    },
+    {
+      "exercise_id": "g1-math-ops-005",
+      "skill_id": "math.add_sub.within_20",
+      "difficulty": "stretch",
+      "response_mode": "paper_photo",
+      "prompt_text": "Write on paper and solve: 6 + 7 + 4 = ___",
+      "read_aloud_text": "Six plus seven plus four equals what number?",
+      "paper_layout_hint": "Write the three-number equation and your total clearly.",
+      "expected_answer": {
+        "value": 17,
+        "accept_strategies": ["make_ten", "associative_grouping"]
+      },
+      "handwriting_focus": {
+        "target_characters": ["1", "7"],
+        "watch_reversals": []
+      },
+      "remediation_id": "rem-digit-7"
+    }
+  ]
+}

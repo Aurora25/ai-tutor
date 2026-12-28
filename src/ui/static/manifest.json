@@ -1,0 +1,25 @@
+{
+  "name": "Spelling Studio — AI Tutor",
+  "short_name": "Spelling",
+  "description": "Grade 1 Spelling Studio with spaced repetition, phonics chunks, memory tricks, and paper photo grading.",
+  "start_url": "/spelling",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [
+    {
+      "src": "/static/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

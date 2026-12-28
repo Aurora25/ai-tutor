@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ExerciseBank",
+  "type": "object",
+  "required": ["grade_level", "file_id", "exercises"],
+  "properties": {
+    "grade_level": { "type": "integer", "minimum": 1 },
+    "file_id": { "type": "string", "minLength": 1 },
+    "exercises": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["exercise_id", "skill_id", "difficulty", "response_mode", "prompt_text"],
+        "properties": {
+          "exercise_id": { "type": "string" },
+          "skill_id": { "type": "string" },
+          "difficulty": { "type": "string", "enum": ["easier", "standard", "stretch"] },
+          "response_mode": { "type": "string", "enum": ["paper_photo", "typing_warmup", "remediation"] },
+          "prompt_text": { "type": "string" }
+        }
+      }
+    }
+  }
+}

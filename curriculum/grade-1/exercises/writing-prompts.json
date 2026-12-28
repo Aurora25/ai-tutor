@@ -1,0 +1,26 @@
+{
+  "grade_level": 1,
+  "file_id": "writing-prompts",
+  "exercises": [
+    {
+      "exercise_id": "g1-wr-001",
+      "skill_id": "writing.sentence.declarative",
+      "difficulty": "standard",
+      "response_mode": "paper_photo",
+      "prompt_text": "Write one complete sentence on paper about your favorite animal.",
+      "read_aloud_text": "Write one complete sentence on your paper about your favorite animal. Remember to start with a capital letter and end with a period.",
+      "paper_layout_hint": "Write a complete sentence on lined paper with spaces between words.",
+      "expected_answer": {
+        "requires_complete_sentence": true,
+        "requires_capital_start": true,
+        "requires_end_punctuation": true
+      },
+      "handwriting_focus": {
+        "target_characters": ["b", "d", "p", "q"],
+        "watch_reversals": ["b", "d", "p", "q"],
+        "check_neatness": true
+      },
+      "remediation_id": "rem-letter-b"
+    }
+  ]
+}

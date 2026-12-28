@@ -1,0 +1,17 @@
+{
+  "grade_level": 1,
+  "assessment_id": "g1-diagnostic-placement-v1",
+  "title": "First Grade Sample Diagnostic & Placement Test",
+  "items": [
+    { "item_id": "diag-math-01", "skill_id": "math.add_sub.within_20", "prompt": "7 + 5 = ___", "answer": 12, "notes": "Accept counting-on or make-ten strategy" },
+    { "item_id": "diag-math-02", "skill_id": "math.add_sub.within_20", "prompt": "14 - 6 = ___", "answer": 8 },
+    { "item_id": "diag-math-03", "skill_id": "math.missing_addend.within_20", "prompt": "8 + ___ = 11", "answer": 3, "watch_reversals": ["3"] },
+    { "item_id": "diag-math-04", "skill_id": "math.add_sub.within_20", "prompt": "True or False: 5 + 2 = 2 + 5", "answer": "True", "notes": "Demonstrates understanding of the equal sign" },
+    { "item_id": "diag-math-05", "skill_id": "math.compare.two_digit", "prompt": "42 ___ 24", "answer": ">", "notes": "42 has 4 tens vs. 24 which has 2 tens" },
+    { "item_id": "diag-math-06", "skill_id": "math.word_problems.within_20", "prompt": "Mia has 6 apples and gets 4 more. How many apples does she have in all?", "answer": "10 apples", "equation": "6 + 4 = 10" },
+    { "item_id": "diag-ela-07", "skill_id": "ela.phonics.short_vowels", "prompt": "Circle the word with a short 'o' sound: (cat / pot / late)", "answer": "pot" },
+    { "item_id": "diag-ela-08", "skill_id": "ela.conventions.capitalization_punctuation", "prompt": "Fix capitalization and punctuation: max and i went to the park", "answer": "Max and I went to the park." },
+    { "item_id": "diag-ela-09", "skill_id": "writing.sentence.declarative", "prompt": "Write a complete sentence about your favorite animal.", "answer": "Complete sentence with capital start, end punctuation, and legible handwriting" },
+    { "item_id": "diag-typing-10", "skill_id": "typing.home_row.anchor_keys", "prompt": "Place fingers on Home Row (A S D F / J K L ;) and type: f j d k s l a ;", "answer": "f j d k s l a ;" }
+  ]
+}

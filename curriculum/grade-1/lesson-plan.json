@@ -1,0 +1,279 @@
+{
+  "grade_level": 1,
+  "plan_id": "g1-v1-standin-prototype",
+  "title": "Grade 1 Stand-In Prototype Lesson Plan",
+  "version": "1.0.0",
+  "session_defaults": {
+    "daily_time_cap_minutes": 30,
+    "break_interval_minutes": 10,
+    "parent_overridable": true,
+    "active_theme": "blank",
+    "warmup_skill_id": "typing.home_row.anchor_keys",
+    "spelling_warmup": {
+      "total_words": 12,
+      "lesson_size": 10,
+      "mix": {
+        "challenging": 4,
+        "developing": 4,
+        "confident": 4
+      },
+      "default_input_mode": "paper_photo",
+      "input_policy": {
+        "target_typing_ratio": 0.30,
+        "max_typing_ratio": 0.40,
+        "handwriting_only_min_level": 4
+      }
+    }
+  },
+  "scoring_defaults": {
+    "majority_threshold": 0.6,
+    "base_points_majority": 10,
+    "perfect_bonus_points": 5,
+    "below_majority_points": 0,
+    "retry_win_points": 5
+  },
+  "exercise_sources": [
+    "exercises/math-operations.json",
+    "exercises/math-place-value-and-more.json",
+    "exercises/ela-phonics-and-language.json",
+    "exercises/writing-prompts.json",
+    "exercises/typing-warmups.json"
+  ],
+  "remediation_sources": [
+    "remediation/handwriting-drills.json"
+  ],
+  "assessment_sources": [
+    "assessments/diagnostic-test.json"
+  ],
+  "spelling_sources": [
+    "exercises/spelling-words.json"
+  ],
+  "skills": [
+    {
+      "skill_id": "typing.home_row.anchor_keys",
+      "title": "10-Finger Home Row Anchor Keys",
+      "subject": "typing",
+      "role": "daily_warmup",
+      "prerequisites": [],
+      "set_size": 2,
+      "majority_threshold": 0.6,
+      "bonus_on_perfect": true,
+      "allow_skip_challenge": true,
+      "skip_challenge_items": 1,
+      "auto_escalate_on_perfect": true,
+      "placement_test_item_ids": ["diag-typing-10"],
+      "retry_config": {
+        "difficulty": "easier",
+        "show_visual_hint": true
+      }
+    },
+    {
+      "skill_id": "typing.home_row.full_row",
+      "title": "10-Finger Full Home Row",
+      "subject": "typing",
+      "role": "daily_warmup",
+      "prerequisites": ["typing.home_row.anchor_keys"],
+      "set_size": 2,
+      "majority_threshold": 0.6,
+      "bonus_on_perfect": true,
+      "allow_skip_challenge": true,
+      "skip_challenge_items": 1,
+      "auto_escalate_on_perfect": true,
+      "placement_test_item_ids": [],
+      "retry_config": {
+        "difficulty": "easier",
+        "show_visual_hint": true
+      }
+    },
+    {
+      "skill_id": "math.add_sub.within_20",
+      "title": "Addition & Subtraction Within 20",
+      "subject": "math",
+      "prerequisites": [],
+      "set_size": 3,
+      "majority_threshold": 0.6,
+      "bonus_on_perfect": true,
+      "allow_skip_challenge": true,
+      "skip_challenge_items": 2,
+      "auto_escalate_on_perfect": true,
+      "placement_test_item_ids": ["diag-math-01", "diag-math-02"],
+      "retry_config": {
+        "difficulty": "easier",
+        "show_visual_hint": true
+      },
+      "handwriting_checks": {
+        "check_reversals": ["2", "3", "5", "6", "9"],
+        "check_neatness": true
+      }
+    },
+    {
+      "skill_id": "math.missing_addend.within_20",
+      "title": "Find the Missing Number",
+      "subject": "math",
+      "prerequisites": ["math.add_sub.within_20"],
+      "set_size": 3,
+      "majority_threshold": 0.6,
+      "bonus_on_perfect": true,
+      "allow_skip_challenge": true,
+      "skip_challenge_items": 2,
+      "auto_escalate_on_perfect": true,
+      "placement_test_item_ids": ["diag-math-03"],
+      "retry_config": {
+        "difficulty": "easier",
+        "show_visual_hint": true
+      },
+      "handwriting_checks": {
+        "check_reversals": ["2", "3", "5", "6", "9"],
+        "check_neatness": true
+      }
+    },
+    {
+      "skill_id": "math.word_problems.within_20",
+      "title": "Word Problems Within 20",
+      "subject": "math",
+      "prerequisites": ["math.add_sub.within_20"],
+      "set_size": 3,
+      "majority_threshold": 0.6,
+      "bonus_on_perfect": true,
+      "allow_skip_challenge": true,
+      "skip_challenge_items": 2,
+      "auto_escalate_on_perfect": true,
+      "placement_test_item_ids": ["diag-math-06"],
+      "retry_config": {
+        "difficulty": "easier",
+        "show_visual_hint": true
+      },
+      "handwriting_checks": {
+        "check_reversals": ["2", "3", "5", "6", "9"],
+        "check_neatness": true
+      }
+    },
+    {
+      "skill_id": "math.compare.two_digit",
+      "title": "Compare Two-Digit Numbers",
+      "subject": "math",
+      "prerequisites": ["math.add_sub.within_20"],
+      "set_size": 3,
+      "majority_threshold": 0.6,
+      "bonus_on_perfect": true,
+      "allow_skip_challenge": true,
+      "skip_challenge_items": 2,
+      "auto_escalate_on_perfect": true,
+      "placement_test_item_ids": ["diag-math-05"],
+      "retry_config": {
+        "difficulty": "easier",
+        "show_visual_hint": true
+      },
+      "handwriting_checks": {
+        "check_reversals": ["2", "3", "5", "6", "9"],
+        "check_neatness": true
+      }
+    },
+    {
+      "skill_id": "math.time.hour_half_hour",
+      "title": "Time to the Hour & Half-Hour",
+      "subject": "math",
+      "prerequisites": ["math.compare.two_digit"],
+      "set_size": 3,
+      "majority_threshold": 0.6,
+      "bonus_on_perfect": true,
+      "allow_skip_challenge": true,
+      "skip_challenge_items": 2,
+      "auto_escalate_on_perfect": true,
+      "placement_test_item_ids": [],
+      "retry_config": {
+        "difficulty": "easier",
+        "show_visual_hint": true
+      },
+      "handwriting_checks": {
+        "check_reversals": ["2", "3", "5", "6", "9"],
+        "check_neatness": true
+      }
+    },
+    {
+      "skill_id": "ela.phonics.short_vowels",
+      "title": "Short Vowel Sounds",
+      "subject": "ela",
+      "prerequisites": [],
+      "set_size": 3,
+      "majority_threshold": 0.6,
+      "bonus_on_perfect": true,
+      "allow_skip_challenge": true,
+      "skip_challenge_items": 2,
+      "auto_escalate_on_perfect": true,
+      "placement_test_item_ids": ["diag-ela-07"],
+      "retry_config": {
+        "difficulty": "easier",
+        "show_visual_hint": true
+      },
+      "handwriting_checks": {
+        "check_reversals": ["b", "d", "p", "q"],
+        "check_neatness": true
+      }
+    },
+    {
+      "skill_id": "ela.conventions.capitalization_punctuation",
+      "title": "Capitalization & End Punctuation",
+      "subject": "ela",
+      "prerequisites": ["ela.phonics.short_vowels"],
+      "set_size": 3,
+      "majority_threshold": 0.6,
+      "bonus_on_perfect": true,
+      "allow_skip_challenge": true,
+      "skip_challenge_items": 2,
+      "auto_escalate_on_perfect": true,
+      "placement_test_item_ids": ["diag-ela-08"],
+      "retry_config": {
+        "difficulty": "easier",
+        "show_visual_hint": true
+      },
+      "handwriting_checks": {
+        "check_reversals": ["b", "d", "p", "q", "n", "u", "m", "w", "s", "z"],
+        "check_neatness": true
+      }
+    },
+    {
+      "skill_id": "writing.sentence.declarative",
+      "title": "Writing Complete Sentences",
+      "subject": "writing",
+      "prerequisites": ["ela.conventions.capitalization_punctuation"],
+      "set_size": 2,
+      "majority_threshold": 0.6,
+      "bonus_on_perfect": true,
+      "allow_skip_challenge": true,
+      "skip_challenge_items": 1,
+      "auto_escalate_on_perfect": true,
+      "placement_test_item_ids": ["diag-ela-09"],
+      "retry_config": {
+        "difficulty": "easier",
+        "show_visual_hint": true
+      },
+      "handwriting_checks": {
+        "check_reversals": ["b", "d", "p", "q", "n", "u", "m", "w", "s", "z"],
+        "check_neatness": true
+      }
+    },
+    {
+      "skill_id": "ela.spelling.grade1_core",
+      "title": "Grade 1 Core Spelling & Heart Words",
+      "subject": "ela",
+      "role": "daily_warmup",
+      "prerequisites": [],
+      "set_size": 6,
+      "majority_threshold": 0.6,
+      "bonus_on_perfect": true,
+      "allow_skip_challenge": false,
+      "skip_challenge_items": 0,
+      "auto_escalate_on_perfect": false,
+      "placement_test_item_ids": [],
+      "retry_config": {
+        "difficulty": "easier",
+        "show_visual_hint": true
+      },
+      "handwriting_checks": {
+        "check_reversals": ["b", "d", "p", "q"],
+        "check_neatness": true
+      }
+    }
+  ]
+}

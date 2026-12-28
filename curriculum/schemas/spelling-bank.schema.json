@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SpellingBank",
+  "type": "object",
+  "required": ["grade_level", "file_id", "words"],
+  "properties": {
+    "grade_level": { "type": "integer", "minimum": 1 },
+    "file_id": { "type": "string", "minLength": 1 },
+    "words": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "word_id",
+          "word",
+          "skill_id",
+          "phonics_chunks",
+          "example_sentence",
+          "read_aloud_text"
+        ],
+        "properties": {
+          "word_id": { "type": "string", "minLength": 1 },
+          "word": { "type": "string", "minLength": 1 },
+          "skill_id": { "type": "string", "minLength": 1 },
+          "source": { "type": "string" },
+          "source_week": { "type": ["string", "null"] },
+          "school_week": { "type": ["integer", "null"], "minimum": 1 },
+          "week_order": { "type": ["integer", "null"], "minimum": 1 },
+          "unit_name": { "type": ["string", "null"] },
+          "phonics_group": { "type": "string" },
+          "phonics_chunks": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "is_rule_exception": { "type": "boolean" },
+          "teaching_tip": { "type": "string" },
+          "mnemonic": {
+            "type": ["object", "null"],
+            "properties": {
+              "trick_text": { "type": "string" },
+              "icon": { "type": ["string", "null"] },
+              "highlight_chars": {
+                "type": "array",
+                "items": { "type": "string" }
+              },
+              "contrast_word": { "type": ["string", "null"] },
+              "contrast_highlight": { "type": ["string", "null"] },
+              "contrast_icon": { "type": ["string", "null"] },
+              "contrast_note": { "type": ["string", "null"] }
+            },
+            "required": ["trick_text"]
+          },
+          "example_sentence": { "type": "string" },
+          "read_aloud_text": { "type": "string" },
+          "difficulty": {
+            "type": "string",
+            "enum": ["easier", "standard", "stretch"]
+          },
+          "watch_reversals": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "remediation_id": { "type": ["string", "null"] },
+          "paper_layout_hint": { "type": "string" }
+        }
+      }
+    }
+  }
+}

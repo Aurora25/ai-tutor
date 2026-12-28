@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Spelling Studio — Grade 1 AI Tutor</title>
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="icon" href="/static/icon-192.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/spelling.css" />
+</head>
+<body>
+  <div class="page-shell spelling-shell">
+    <!-- MINIMAL GAME HUD HEADER -->
+    <header class="game-hud">
+      <div class="hud-left">
+        <button id="btn-back-home" class="btn btn-secondary btn-compact hidden" type="button">← Home</button>
+        <button id="btn-hud-brand" class="hud-brand-btn" type="button" title="Back to Start Screen">
+          <span class="hud-title">Spelling Studio</span>
+        </button>
+
+        <!-- Child Profile Switcher Pill -->
+        <div class="profile-anchor">
+          <button id="btn-profile-toggle" class="hud-profile-pill" type="button" aria-expanded="false" aria-controls="profile-popover" title="Switch child profile">
+            <span id="hud-profile-avatar" aria-hidden="true">🦁</span>
+            <span id="hud-profile-name">Niklas</span>
+            <span class="profile-caret" aria-hidden="true">▾</span>
+          </button>
+
+          <div id="profile-popover" class="profile-popover hidden" role="dialog" aria-label="Child Profiles">
+            <div class="section-label" style="margin-bottom:8px;">Choose Player</div>
+            <div id="profile-list" class="profile-list"></div>
+            <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+              <button id="btn-open-add-profile" class="btn btn-go btn-compact" type="button" style="width:100%;">+ Add Child</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <!-- Per-Icon Word Collection Bar (clickable -> Word Ladder) -->
+        <button id="hud-tier-counts" class="hud-tier-bar" type="button" title="Collected words by level — click to open Word Ladder" aria-label="Collected words by level">
+          <span class="tier-count-chip" data-tier="1" title="Tier 1">🌱 <span id="hud-count-1">0</span></span>
+          <span class="tier-count-chip" data-tier="2" title="Tier 2">🌿 <span id="hud-count-2">0</span></span>
+          <span class="tier-count-chip" data-tier="3" title="Tier 3">🌷 <span id="hud-count-3">0</span></span>
+          <span class="tier-count-chip" data-tier="4" title="Tier 4">🌻 <span id="hud-count-4">0</span></span>
+          <span class="tier-count-chip" data-tier="5" title="Tier 5 (Mastered)">⭐ <span id="hud-count-5">0</span></span>
+        </button>
+
+        <!-- Clean Clickable Treasure Chest Token Counter (Session-only non-clickable during active sessions) -->
+        <button id="hud-treasure" class="hud-treasure" type="button" title="See Treasure Graph" aria-label="Open Treasure Collection Graph">
+          <span id="hud-treasure-chest-icon" class="treasure-chest-icon" aria-hidden="true">
+            <svg width="26" height="24" viewBox="0 0 26 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="2" y="8" width="22" height="14" rx="3" fill="#B45309" stroke="#78350F" stroke-width="2"/>
+              <path d="M2 10C2 5.5 5 3 13 3C21 3 24 5.5 24 10H2Z" fill="#D97706" stroke="#78350F" stroke-width="2"/>
+              <rect x="2" y="10" width="22" height="3" fill="#FBBF24"/>
+              <rect x="10.5" y="9" width="5" height="6" rx="1.5" fill="#FEF08A" stroke="#78350F" stroke-width="1.5"/>
+            </svg>
+          </span>
+          <span id="hud-session-coin-icon" class="hidden" aria-hidden="true" style="font-size:1.15rem; line-height:1;">🪙</span>
+          <span id="header-tokens-count" class="treasure-count">0</span>
+        </button>
+
+        <!-- Parent Settings Toggle -->
+        <div class="settings-anchor">
+          <button id="btn-settings-toggle" class="hud-settings-btn" type="button" aria-expanded="false" aria-controls="settings-popover" title="Parent & Audio Settings">
+            ⚙️
+          </button>
+
+          <div id="settings-popover" class="settings-popover hidden" role="dialog" aria-label="Parent Settings">
+            <div class="row-between" style="margin-bottom:10px;">
+              <strong style="font-size:0.95rem;">Parent &amp; Audio Settings</strong>
+              <span id="pill-grade" class="pill info" style="padding:3px 9px; font-size:0.78rem;">Grade 1</span>
+            </div>
+
+            <div class="stack-sm">
+              <div>
+                <label class="field-label" for="voice-select">Read Aloud Voice</label>
+                <select id="voice-select" class="compact-select" style="width:100%;">
+                  <option value="">Auto (Natural)</option>
+                </select>
+              </div>
+
+              <div class="row-between">
+                <span class="field-label" style="margin:0;">Audio &amp; Chimes</span>
+                <button id="btn-sound-toggle" class="btn btn-secondary btn-compact" type="button" aria-pressed="true">
+                  🔊 On
+                </button>
+              </div>
+
+              <div>
+                <label class="field-label" for="warmup-count-select">Practice Set Length</label>
+                <select id="warmup-count-select" class="compact-select" style="width:100%;">
+                  <option value="6">6 words</option>
+                  <option value="9">9 words</option>
+                  <option value="12" selected>12 words (Default)</option>
+                  <option value="15">15 words</option>
+                </select>
+              </div>
+
+              <!-- PIN-Protected Parental Controls -->
+              <div class="parental-controls-box">
+                <div class="row-between" style="margin-bottom:8px;">
+                  <strong style="font-size:0.88rem; color:var(--text-primary);">🔒 Parental Controls</strong>
+                  <span id="parental-lock-badge" class="pill" style="padding:2px 8px; font-size:0.74rem;">Locked</span>
+                </div>
+
+                <button id="btn-unlock-parent-controls" class="btn btn-secondary btn-compact" type="button" style="width:100%;">
+                  🔓 Unlock Parent Controls
+                </button>
+
+                <div id="parental-controls-fields" class="stack-sm hidden" style="margin-top:10px;">
+                  <div class="field-label" style="margin-bottom:2px;">Modalities on This Device</div>
+                  <label class="row" style="cursor:pointer; font-size:0.86rem; color:var(--text-primary);">
+                    <input id="toggle-enable-paper" type="checkbox" checked />
+                    <span>📷 Paper Photo / QR</span>
+                  </label>
+                  <label class="row" style="cursor:pointer; font-size:0.86rem; color:var(--text-primary);">
+                    <input id="toggle-enable-typing" type="checkbox" />
+                    <span>⌨️ Show Typing (Fallback mode)</span>
+                  </label>
+                  <label class="row" style="cursor:pointer; font-size:0.86rem; color:var(--text-primary);">
+                    <input id="toggle-enable-voice" type="checkbox" checked />
+                    <span>🎤 Voice Spelling / Mic</span>
+                  </label>
+
+                  <div style="border-top:1px dashed var(--border-subtle); padding-top:8px;" class="stack-sm">
+                    <label class="row" style="cursor:pointer; font-size:0.84rem; color:var(--text-secondary);">
+                      <input id="toggle-allow-typing-override" type="checkbox" />
+                      <span>🔓 Unlock all enabled modes on any word</span>
+                    </label>
+
+                    <label class="row" style="cursor:pointer; font-size:0.84rem; color:var(--text-secondary);">
+                      <input id="toggle-ignore-cooldown" type="checkbox" />
+                      <span>⏱️ Ignore Practice Cooldown</span>
+                    </label>
+
+                    <label class="row" style="cursor:pointer; font-size:0.84rem; color:var(--text-secondary);">
+                      <input id="toggle-skip-parent-gate" type="checkbox" />
+                      <span>Skip Parent PIN prompt</span>
+                    </label>
+
+                    <div>
+                      <label class="field-label" for="settings-parent-pin">Parent PIN (4 digits)</label>
+                      <input id="settings-parent-pin" class="compact-select" type="password" inputmode="numeric" maxlength="4" placeholder="1234" style="width:100%;" />
+                    </div>
+
+                    <button id="btn-parent-coaching-ref" class="btn btn-secondary btn-compact" type="button" style="width:100%; margin-top:4px;">
+                      📚 Lesson Coaching Reference
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label class="field-label" for="vision-mode-select">Paper Photo Vision Mode</label>
+                <select id="vision-mode-select" class="compact-select" style="width:100%;">
+                  <option value="mock">Mock (Instant)</option>
+                  <option value="local_ollama">Local Ollama (Free)</option>
+                  <option value="gemini">Gemini Vision API</option>
+                </select>
+                <select id="ollama-model-select" class="compact-select hidden" style="width:100%; margin-top:6px;" aria-label="Ollama Model"></select>
+                <select id="gemini-model-select" class="compact-select hidden" style="width:100%; margin-top:6px;" aria-label="Gemini Model">
+                  <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                  <option value="gemini-4-hydrogen">gemini-4-hydrogen</option>
+                </select>
+                <select id="mock-scenario-select" class="compact-select hidden" style="width:100%; margin-top:6px;" aria-label="Mock Scenario">
+                  <option value="auto">Mock: Auto</option>
+                  <option value="perfect">Mock: Perfect</option>
+                  <option value="incorrect">Mock: Misspelled</option>
+                  <option value="reversal_b">Mock: Reversal b/d</option>
+                  <option value="blurry">Mock: Blurry</option>
+                </select>
+              </div>
+
+              <div class="stack-sm" style="padding-top:8px; border-top:1px solid var(--border-subtle);">
+                <button id="btn-settings-guide" class="btn btn-secondary btn-compact" type="button" style="width:100%;">📖 Learning Guide</button>
+                <a href="/" class="btn btn-secondary btn-compact" style="width:100%;">← Back to Handwriting Lab</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- GRACEFUL RATE-LIMIT FALLBACK BANNER -->
+    <div id="rate-limit-banner" class="rate-limit-banner hidden" role="status" aria-live="polite">
+      ⏳ AI camera/mic is taking a quick breather — switched to ⌨️ Type It!
+    </div>
+
+    <!-- ============================================================
+         VIEW 0: START SCREEN (DEFAULT LANDING VIEW)
+         ============================================================ -->
+    <section id="view-home" class="tab-panel home-screen" aria-label="Start Screen">
+      <div class="home-hero">
+        <h2 class="home-heading">What do you want to play?</h2>
+      </div>
+
+      <div class="home-cards-grid three-col">
+        <button id="btn-home-teach" class="home-card teach-card" type="button">
+          <div class="home-card-icon" aria-hidden="true">🌱</div>
+          <div class="home-card-title">Teach New Words</div>
+          <div id="home-teach-pill" class="home-card-pill teach-pill">Start Lesson 1 (10 words)</div>
+        </button>
+
+        <button id="btn-home-practice" class="home-card practice-card" type="button">
+          <div class="home-card-icon" aria-hidden="true">⚡</div>
+          <div class="home-card-title">Daily Practice</div>
+          <div id="home-practice-pill" class="home-card-pill practice-pill">Loading...</div>
+        </button>
+
+        <button id="btn-home-target" class="home-card target-card" type="button">
+          <div class="home-card-icon" aria-hidden="true">🎯</div>
+          <div class="home-card-title">Target Practice</div>
+          <div id="home-target-pill" class="home-card-pill target-pill">Pick a school unit</div>
+        </button>
+      </div>
+
+      <div class="home-secondary-row">
+        <button id="btn-home-ladder" class="btn btn-secondary btn-compact" type="button">
+          📊 Word Ladder &amp; Parent Tools
+        </button>
+        <button id="btn-home-guide" class="btn btn-secondary btn-compact" type="button">
+          📖 Learning Guide
+        </button>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         VIEW 0B: TARGET PRACTICE UNIT PICKER
+         ============================================================ -->
+    <section id="view-target-units" class="tab-panel hidden" aria-label="Target Practice Units">
+      <div class="target-header-bar">
+        <div>
+          <h2 style="margin:0; font-size:1.45rem;">🎯 Pick a School Unit</h2>
+          <p class="hint-text" style="margin:2px 0 0; font-size:0.9rem;">Practice every word from any Blast Foundations unit right away.</p>
+        </div>
+      </div>
+      <div id="target-units-grid" class="target-units-grid">
+        <p class="hint-text">Loading school units...</p>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         VIEW 1: PRACTICE MODE (RE-PRACTICE SCORE + COOLDOWN)
+         ============================================================ -->
+    <section id="view-warmup" class="tab-panel hidden" aria-label="Practice Mode">
+      <!-- Cooldown Resting State -->
+      <div id="practice-cooldown-card" class="card game-stage-card center-card hidden">
+        <div style="font-size:3.6rem; line-height:1; margin-bottom:10px;" aria-hidden="true">😴</div>
+        <h2 style="margin:0 0 8px; font-size:1.65rem;">Your words are resting!</h2>
+        <p id="cooldown-countdown-text" class="hint-text" style="font-size:1.05rem; margin:0 0 22px;">
+          Ready to practice again soon.
+        </p>
+        <div class="single-action-bar">
+          <button id="btn-cooldown-teach" class="btn btn-go btn-xl" type="button">🌱 Teach New Words</button>
+        </div>
+        <div class="quiet-footer-links" style="margin-top:12px;">
+          <button id="btn-cooldown-override" class="quiet-link-btn" type="button">Practice anyway (Parent override)</button>
+        </div>
+      </div>
+
+      <!-- Practice Empty / Launch State -->
+      <div id="warmup-empty" class="card game-stage-card center-card hidden">
+        <div style="font-size:3rem; line-height:1; margin-bottom:10px;" aria-hidden="true">🎯</div>
+        <h2 style="margin:0 0 18px; font-size:1.6rem;">Ready to Practice?</h2>
+        <button id="btn-launch-warmup" class="btn btn-go btn-lg" type="button">🚀 Start Practice</button>
+      </div>
+
+      <!-- Active Practice Game Stage -->
+      <div id="warmup-active" class="game-stage hidden">
+        <div class="card game-stage-card">
+          <div class="stage-strip">
+            <div class="row" style="gap:10px;">
+              <span id="practice-word-level-badge" class="word-lvl-pill" title="Current word level">🌰 New (L0)</span>
+              <div id="warmup-progress-dots" class="warmup-dot-bar" aria-label="Practice progress"></div>
+            </div>
+            <div class="row" style="gap:6px;">
+              <button id="btn-warmup-parent-tip" class="btn btn-secondary btn-compact hidden" type="button" title="Parent Coaching Tip for this Unit">👨‍👩‍👦 Tip</button>
+              <span id="warmup-mode-policy-badge" class="policy-badge hidden">✏️ Write on paper!</span>
+              <div class="mode-toggle mini" role="group" aria-label="Input mode">
+                <button id="warmup-mode-paper" class="mode-toggle-btn active" type="button" data-mode="paper_photo" title="Write on paper (QR Photo)">📷</button>
+                <button id="mode-btn-voice" class="mode-toggle-btn" type="button" data-mode="voice_spelling" title="Spell Out Loud (Mic)">🎤</button>
+                <button id="warmup-mode-typing" class="mode-toggle-btn hidden" type="button" data-mode="typing" title="Type on keyboard (Fallback)">⌨️</button>
+              </div>
+              <button id="btn-start-warmup" class="icon-ghost-btn" type="button" title="New Practice Set">↻</button>
+            </div>
+          </div>
+
+          <div id="warmup-play-box" class="play-focal-box">
+            <div class="audio-btn-row">
+              <button id="btn-warmup-speak" class="btn btn-listen btn-lg" type="button">
+                🔊 Listen
+              </button>
+              <button id="btn-warmup-slow" class="btn btn-slow btn-lg" type="button" title="Hear the word slowly">
+                🐢 Slow
+              </button>
+              <button id="btn-warmup-sentence" class="btn btn-listen-soft btn-lg" type="button" title="Hear the example sentence">
+                💬 Sentence
+              </button>
+            </div>
+
+            <p id="warmup-masked-sentence" class="masked-sentence"></p>
+
+            <form id="warmup-typing-form" class="typing-input-area" autocomplete="off">
+              <label for="warmup-typing-input" class="sr-only-input">Type the spelling word</label>
+              <input
+                id="warmup-typing-input"
+                class="spelling-big-input"
+                type="text"
+                placeholder="Type here..."
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+              />
+              <button id="btn-warmup-submit" class="btn btn-go btn-xl" type="submit">
+                ✓ Check
+              </button>
+            </form>
+
+            <div id="warmup-voice-area" class="voice-capture-area hidden">
+              <button id="btn-warmup-voice-record" class="btn btn-voice-rec btn-xl" type="button">
+                🎤 Tap &amp; Spell Out Loud
+              </button>
+              <p class="hint-text" style="margin:8px 0 0; font-size:0.9rem;">Say each letter: r - a - b - b - i - t</p>
+              <div id="warmup-voice-status" class="voice-status-line hidden" role="status" aria-live="polite"></div>
+              <button id="btn-warmup-mic-fallback" class="btn btn-secondary btn-compact hidden" type="button" style="margin-top:8px;">
+                ⌨️ Type instead (Fallback)
+              </button>
+            </div>
+
+            <div id="warmup-mnemonic-peek-wrap" class="mnemonic-peek-wrap hidden">
+              <button id="btn-warmup-peek-mnemonic" class="quiet-link-btn" type="button">
+                💡 Need a hint?
+              </button>
+              <div id="warmup-mnemonic-peek-box" class="mnemonic-mini-card hidden"></div>
+            </div>
+
+            <div id="warmup-paper-area" class="paper-capture-area hidden">
+              <!-- Direct Tablet / Phone Camera Snap -->
+              <div class="camera-snap-hero">
+                <label id="btn-warmup-take-photo" class="btn btn-camera-snap btn-xl" for="warmup-camera-input">
+                  📷 Take Photo
+                </label>
+                <input id="warmup-camera-input" type="file" accept="image/*" capture="environment" class="sr-only-input" />
+              </div>
+
+              <div id="warmup-camera-spinner" class="camera-spinner-row hidden" role="status" aria-live="polite">
+                <span class="mini-spinner" aria-hidden="true"></span>
+                <span>Checking your handwriting...</span>
+              </div>
+
+              <div id="warmup-qr-status" class="status-banner status-waiting">
+                <span id="warmup-qr-status-text">Preparing QR...</span>
+                <span id="warmup-sse-badge" style="font-size:0.78rem; opacity:0.85;">SSE</span>
+              </div>
+
+              <details class="qr-secondary-details" open>
+                <summary class="qr-secondary-summary">
+                  <span>📱 Or scan QR with another phone</span>
+                  <span id="warmup-qr-countdown" class="pill">--:--</span>
+                </summary>
+                <div class="qr-panel" style="margin-top:12px;">
+                  <div id="warmup-qr-svg" class="qr-box" aria-label="QR Code for paper spelling upload">
+                    <span>QR...</span>
+                  </div>
+                  <div class="stack-sm">
+                    <div class="row">
+                      <input id="warmup-base-url" type="text" style="flex:1; min-width:140px;" aria-label="Phone LAN URL" />
+                      <button id="btn-warmup-refresh-qr" class="btn btn-secondary btn-compact" type="button">↻</button>
+                    </div>
+                    <div class="row">
+                      <a id="warmup-mobile-link" class="btn btn-secondary btn-compact" href="#" target="_blank" rel="noopener">📱 Open Phone Page</a>
+                      <button id="btn-warmup-copy-link" class="btn btn-secondary btn-compact" type="button">Copy</button>
+                    </div>
+                    <label class="quiet-link-btn" for="warmup-file-input" style="display:inline-block; text-align:left; padding-left:0;">
+                      📁 Upload test photo from computer
+                    </label>
+                    <input id="warmup-file-input" type="file" accept="image/*" class="sr-only-input" />
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <!-- STAGGERED 3-BEAT FEEDBACK PANEL -->
+          <div id="warmup-feedback-panel" class="feedback-panel hidden">
+            <div id="warmup-beat-1" class="beat-block hidden">
+              <div id="warmup-feedback-hero" class="feedback-hero compact-hero"></div>
+
+              <div id="warmup-diff-wrap" class="diff-wrap hidden" style="margin-top:12px;">
+                <div id="warmup-diff-tiles" class="word-compare-stack"></div>
+                <p id="warmup-diff-caption" class="compare-caption"></p>
+              </div>
+
+              <div id="warmup-paper-result" class="hidden" style="margin-top:12px;"></div>
+            </div>
+
+            <div id="warmup-beat-2" class="beat-block hidden">
+              <div id="warmup-micro-banner" class="micro-celebration-banner hidden"></div>
+              <div id="warmup-progress-meter" class="progress-meter-inline hidden">
+                <div id="warmup-meter-dots" class="meter-dots-row"></div>
+                <span id="warmup-meter-label" class="hint-text" style="font-size:0.86rem; font-weight:700;"></span>
+              </div>
+            </div>
+
+            <div id="warmup-beat-3" class="beat-block hidden">
+              <div id="warmup-miss-mnemonic" class="mnemonic-spotlight compact-mnemonic hidden"></div>
+
+              <div class="single-action-bar">
+                <button id="btn-warmup-retry" class="btn btn-sunny btn-xl hidden" type="button">
+                  🔁 Try Again
+                </button>
+                <button id="btn-warmup-next" class="btn btn-go btn-xl" type="button">
+                  Next Word →
+                </button>
+              </div>
+              <div class="quiet-footer-links">
+                <button id="btn-warmup-skip-after-miss" class="quiet-link-btn hidden" type="button">Skip to next word →</button>
+                <button id="btn-warmup-reteach" class="quiet-link-btn hidden" type="button">💡 Practice in Teach</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Practice Summary Card -->
+      <div id="warmup-summary" class="card game-stage-card warmup-summary-card hidden">
+        <div class="summary-hero">
+          <div class="summary-trophy" aria-hidden="true">🎉</div>
+          <h2 style="margin:6px 0 4px;">Practice Complete!</h2>
+          <p id="summary-subtitle" class="hint-text">+2 Treasure Tokens earned!</p>
+        </div>
+
+        <div class="metric-grid" style="margin:20px 0;">
+          <div class="metric-card">
+            <div class="metric-label">Words</div>
+            <div id="summary-total" class="metric-value">0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Treasure</div>
+            <div id="summary-tokens" class="metric-value" style="color:#B45309;">+0</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Level-Ups</div>
+            <div id="summary-levelups" class="metric-value" style="color:var(--success-color);">0</div>
+          </div>
+        </div>
+
+        <div id="summary-word-list" class="summary-word-grid"></div>
+
+        <div class="single-action-bar" style="margin-top:22px; gap:12px;">
+          <button id="btn-summary-again" class="btn btn-go btn-xl" type="button">⚡ Practice More</button>
+          <button id="btn-summary-units" class="btn btn-purple btn-lg hidden" type="button">🎯 Pick Another Unit</button>
+          <button id="btn-summary-teach" class="btn btn-listen btn-lg" type="button">🌱 Teach New Words</button>
+        </div>
+        <div class="quiet-footer-links">
+          <button id="btn-summary-ladder" class="quiet-link-btn" type="button">📊 View Word Ladder</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         VIEW 2: TEACH NEW WORDS (10-WORD LESSON MODE)
+         ============================================================ -->
+    <section id="view-teach" class="tab-panel hidden" aria-label="Teach New Words">
+      <!-- 10-Word Lesson Progress Header -->
+      <div id="teach-lesson-bar" class="lesson-progress-bar">
+        <div class="row-between" style="width:100%; gap:10px;">
+          <div class="row" style="gap:8px;">
+            <span id="teach-word-level-badge" class="word-lvl-pill" title="Current word level">🌰 New (L0)</span>
+            <strong id="teach-lesson-label" style="font-size:0.98rem; color:var(--text-primary);">Lesson 1 · Word 1 of 10</strong>
+            <button id="btn-teach-parent-tip" class="btn btn-secondary btn-compact hidden" type="button" title="Parent Coaching Tip for this Unit" style="padding:3px 9px; font-size:0.78rem;">👨‍👩‍👦 Tip</button>
+          </div>
+          <div id="teach-lesson-dots" class="lesson-dot-strip" aria-label="Lesson progress"></div>
+        </div>
+      </div>
+
+      <!-- All Words Started State -->
+      <div id="teach-all-started-card" class="card game-stage-card center-card hidden">
+        <div style="font-size:3.4rem; line-height:1; margin-bottom:10px;" aria-hidden="true">🌟</div>
+        <h2 style="margin:0 0 8px; font-size:1.6rem;">You've met every word!</h2>
+        <p class="hint-text" style="margin:0 0 22px;">Practice your words to climb the ladder, or add new school words.</p>
+        <div class="single-action-bar" style="gap:12px;">
+          <button id="btn-all-started-practice" class="btn btn-go btn-xl" type="button">🎯 Go to Practice</button>
+          <button id="btn-all-started-add" class="btn btn-purple btn-lg" type="button">+ Add Words</button>
+        </div>
+      </div>
+
+      <!-- Lesson Complete Celebration Card -->
+      <div id="teach-lesson-complete" class="card game-stage-card center-card hidden">
+        <div style="font-size:3.6rem; line-height:1; margin-bottom:8px;" aria-hidden="true">🎉</div>
+        <h2 id="lesson-complete-title" style="margin:0 0 6px; font-size:1.75rem;">Lesson Complete!</h2>
+        <p class="hint-text" style="margin:0 0 18px;">Look where your words climbed on the ladder:</p>
+        <div id="lesson-placements-grid" class="placements-grid"></div>
+        <div class="single-action-bar" style="margin-top:24px; gap:12px; flex-wrap:wrap;">
+          <button id="btn-lesson-go-practice" class="btn btn-go btn-xl" type="button">🎯 Practice Now</button>
+          <button id="btn-lesson-next-set" class="btn btn-listen btn-xl" type="button">🌱 Start Next 10 Words</button>
+        </div>
+      </div>
+
+      <!-- Active Teach 3-Step Card -->
+      <div id="teach-active-wrap">
+        <div class="teach-stepper" role="tablist" aria-label="Teaching steps">
+          <button id="teach-step-btn-1" class="step-pill active" type="button" data-step="1">
+            <span class="step-num">1</span> See
+          </button>
+          <div class="step-connector" aria-hidden="true"></div>
+          <button id="teach-step-btn-2" class="step-pill" type="button" data-step="2">
+            <span class="step-num">2</span> Spell Aloud
+          </button>
+          <div class="step-connector" aria-hidden="true"></div>
+          <button id="teach-step-btn-3" class="step-pill" type="button" data-step="3">
+            <span class="step-num">3</span> Write
+          </button>
+        </div>
+
+        <div class="card game-stage-card">
+          <!-- STEP 1: SEE & HEAR -->
+          <div id="teach-step-1" class="teach-step-pane stack-sm">
+            <div class="phonics-stage">
+              <div id="teach-phonics-chunks" class="phonics-chunks-row"></div>
+              <div class="audio-btn-row" style="margin:14px 0 8px;">
+                <button id="btn-teach-speak" class="btn btn-listen btn-lg" type="button">🔊 Listen</button>
+                <button id="btn-teach-slow" class="btn btn-slow btn-lg" type="button" title="Hear the word slowly">🐢 Slow</button>
+                <button id="btn-teach-sentence" class="btn btn-listen-soft btn-lg" type="button" title="Hear the example sentence">💬 Sentence</button>
+              </div>
+              <p id="teach-example-sentence" class="teach-sentence"></p>
+              <p id="teach-tip-text" class="teach-tip"></p>
+            </div>
+
+            <div id="teach-mnemonic-card" class="mnemonic-spotlight compact-mnemonic">
+              <div class="row-between" style="gap:8px;">
+                <button id="btn-teach-speak-mnemonic" class="btn btn-purple btn-compact hidden" type="button">🔊 Hear Trick</button>
+                <button id="btn-toggle-teach-mnemonic-edit" class="quiet-link-btn" type="button">✏️ Edit Trick</button>
+              </div>
+              <div id="teach-mnemonic-visual" class="mnemonic-visual-stage hidden"></div>
+              <div id="teach-mnemonic-display" class="mnemonic-body"></div>
+              <div id="teach-contrast-box" class="contrast-box hidden"></div>
+
+              <div id="teach-mnemonic-editor" class="mnemonic-editor hidden">
+                <textarea id="teach-custom-mnemonic-input" rows="2" placeholder="Write a short memory trick..."></textarea>
+                <div class="row" style="margin-top:8px;">
+                  <button id="btn-save-teach-mnemonic" class="btn btn-go btn-compact" type="button">Save</button>
+                  <button id="btn-cancel-teach-mnemonic" class="btn btn-secondary btn-compact" type="button">Cancel</button>
+                  <span id="teach-mnemonic-save-status" class="hint-text" style="font-size:0.84rem;"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="single-action-bar">
+              <button id="btn-teach-to-step-2" class="btn btn-go btn-xl" type="button">Spell It Out Loud →</button>
+            </div>
+          </div>
+
+          <!-- STEP 2: SPELL ALOUD (LOOKING AT THE WORD, WITH TYPING FALLBACK) -->
+          <div id="teach-step-2" class="teach-step-pane stack-sm hidden">
+            <div class="stage-strip">
+              <button id="btn-teach-back-1" class="icon-ghost-btn" type="button" title="Back to See">←</button>
+              <span class="hint-text" style="font-weight:700; font-size:0.9rem;">Spell it out loud!</span>
+              <div class="row" style="gap:6px;">
+                <span id="teach-copy-mode-policy-badge" class="policy-badge typing-turn">🎤 Spell aloud!</span>
+                <div class="mode-toggle mini" role="group" aria-label="Step 2 input mode">
+                  <button id="teach-copy-mode-voice" class="mode-toggle-btn active" type="button" data-mode="voice_spelling" title="Spell Out Loud (Mic)">🎤</button>
+                  <button id="teach-copy-mode-typing" class="mode-toggle-btn hidden" type="button" data-mode="typing" title="Type (Fallback)">⌨️</button>
+                  <button id="teach-copy-mode-paper" class="mode-toggle-btn hidden" type="button" data-mode="paper_photo" title="Write on paper">📷</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="phonics-stage compact">
+              <div id="teach-copy-chunks" class="phonics-chunks-row"></div>
+              <div class="audio-btn-row compact" style="margin-top:10px;">
+                <button id="btn-teach-copy-speak" class="btn btn-listen btn-compact" type="button">🔊 Listen</button>
+                <button id="btn-teach-copy-slow" class="btn btn-slow btn-compact" type="button" title="Hear the word slowly">🐢 Slow</button>
+                <button id="btn-teach-copy-sentence" class="btn btn-listen-soft btn-compact" type="button" title="Hear the example sentence">💬 Sentence</button>
+              </div>
+              <div id="teach-copy-mnemonic-hint" class="trick-chip-line"></div>
+            </div>
+
+            <!-- Step 2 Voice Spelling Area (default) -->
+            <div id="teach-copy-voice-area" class="voice-capture-area">
+              <button id="btn-teach-copy-voice-record" class="btn btn-voice-rec btn-xl" type="button">
+                🎤 Tap &amp; Spell Out Loud
+              </button>
+              <p class="hint-text" style="margin:8px 0 0; font-size:0.9rem;">Look at the letters and say each one aloud!</p>
+              <div id="teach-copy-voice-status" class="voice-status-line hidden" role="status" aria-live="polite"></div>
+              <button id="btn-teach-copy-mic-fallback" class="btn btn-secondary btn-compact hidden" type="button" style="margin-top:8px;">
+                ⌨️ Type instead (Fallback)
+              </button>
+            </div>
+
+            <form id="teach-copy-form" class="typing-input-area hidden" autocomplete="off">
+              <label for="teach-copy-input" class="sr-only-input">Copy the spelling word</label>
+              <input
+                id="teach-copy-input"
+                class="spelling-big-input"
+                type="text"
+                placeholder="Type here..."
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="none"
+                spellcheck="false"
+              />
+              <button id="btn-teach-check-copy" class="btn btn-go btn-xl" type="submit">✓ Check</button>
+            </form>
+
+            <!-- Guided Copy Paper Photo (optional hidden fallback) -->
+            <div id="teach-copy-paper-area" class="paper-capture-area hidden">
+              <div class="camera-snap-hero">
+                <label id="btn-teach-copy-take-photo" class="btn btn-camera-snap btn-xl" for="teach-copy-camera-input">
+                  📷 Take Photo
+                </label>
+                <input id="teach-copy-camera-input" type="file" accept="image/*" capture="environment" class="sr-only-input" />
+              </div>
+
+              <div id="teach-copy-camera-spinner" class="camera-spinner-row hidden" role="status" aria-live="polite">
+                <span class="mini-spinner" aria-hidden="true"></span>
+                <span>Checking your handwriting...</span>
+              </div>
+
+              <div id="teach-copy-qr-status" class="status-banner status-waiting">
+                <span id="teach-copy-qr-status-text">Preparing QR...</span>
+                <span id="teach-copy-sse-badge" style="font-size:0.78rem; opacity:0.85;">SSE</span>
+              </div>
+
+              <details class="qr-secondary-details" open>
+                <summary class="qr-secondary-summary">
+                  <span>📱 Or scan QR with another phone</span>
+                  <span id="teach-copy-qr-countdown" class="pill">--:--</span>
+                </summary>
+                <div class="qr-panel" style="margin-top:12px;">
+                  <div id="teach-copy-qr-svg" class="qr-box"><span>QR...</span></div>
+                  <div class="stack-sm">
+                    <div class="row">
+                      <a id="teach-copy-mobile-link" class="btn btn-secondary btn-compact" href="#" target="_blank" rel="noopener">📱 Open Phone Page</a>
+                      <button id="btn-teach-copy-refresh-qr" class="btn btn-secondary btn-compact" type="button" title="Refresh QR">↻</button>
+                    </div>
+                    <label class="quiet-link-btn" for="teach-copy-file-input" style="display:inline-block; text-align:left; padding-left:0;">
+                      📁 Upload test photo from computer
+                    </label>
+                    <input id="teach-copy-file-input" type="file" accept="image/*" class="sr-only-input" />
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <div id="teach-copy-live-tiles" class="letter-diff-row" style="justify-content:center;"></div>
+            <div id="teach-copy-feedback" class="feedback-hero compact-hero hidden"></div>
+
+            <!-- Step 2 Two-Row Compare on Spoken Miss -->
+            <div id="teach-copy-diff-wrap" class="diff-wrap hidden">
+              <div id="teach-copy-diff-tiles" class="word-compare-stack"></div>
+              <p id="teach-copy-diff-caption" class="compare-caption"></p>
+            </div>
+
+            <!-- Guided Copy Polaroid Graded / Correction Card -->
+            <div id="teach-copy-paper-result" class="hidden"></div>
+            <div id="teach-copy-mnemonic-card" class="mnemonic-spotlight compact-mnemonic hidden"></div>
+
+            <div id="teach-copy-retry-bar" class="single-action-bar hidden">
+              <button id="btn-teach-copy-retry" class="btn btn-sunny btn-xl" type="button">🔁 Try Again</button>
+            </div>
+
+            <div id="teach-copy-next-bar" class="single-action-bar hidden">
+              <button id="btn-teach-to-step-3" class="btn btn-go btn-xl" type="button">Write from Memory →</button>
+            </div>
+          </div>
+
+          <!-- STEP 3: WRITE FROM MEMORY (PAPER PHOTO DEFAULT + TYPING FALLBACK) -->
+          <div id="teach-step-3" class="teach-step-pane stack-sm hidden">
+            <div class="stage-strip">
+              <button id="btn-teach-back-2" class="icon-ghost-btn" type="button" title="Back to Spell Aloud">←</button>
+              <span class="hint-text" style="font-weight:700; font-size:0.9rem;">Write it from memory!</span>
+              <div class="row" style="gap:6px;">
+                <span id="teach-recall-mode-policy-badge" class="policy-badge paper-turn">✏️ Write on paper!</span>
+                <div class="mode-toggle mini" role="group" aria-label="Write input mode">
+                  <button id="teach-mode-paper" class="mode-toggle-btn active" type="button" data-mode="paper_photo" title="Write on paper (Camera / QR)">📷</button>
+                  <button id="teach-mode-btn-voice" class="mode-toggle-btn" type="button" data-mode="voice_spelling" title="Spell Out Loud (Mic)">🎤</button>
+                  <button id="teach-mode-typing" class="mode-toggle-btn hidden" type="button" data-mode="typing" title="Type (Fallback)">⌨️</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="play-focal-box">
+              <div class="audio-btn-row">
+                <button id="btn-teach-recall-speak" class="btn btn-listen btn-lg" type="button">
+                  🔊 Listen
+                </button>
+                <button id="btn-teach-recall-slow" class="btn btn-slow btn-lg" type="button" title="Hear the word slowly">
+                  🐢 Slow
+                </button>
+                <button id="btn-teach-recall-sentence" class="btn btn-listen-soft btn-lg" type="button" title="Hear the example sentence">
+                  💬 Sentence
+                </button>
+              </div>
+              <p id="teach-recall-sentence" class="masked-sentence"></p>
+
+              <form id="teach-recall-form" class="typing-input-area" autocomplete="off">
+                <label for="teach-recall-input" class="sr-only-input">Spell the word from memory</label>
+                <input
+                  id="teach-recall-input"
+                  class="spelling-big-input"
+                  type="text"
+                  placeholder="Spell it..."
+                  autocomplete="off"
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                />
+                <button id="btn-teach-submit-recall" class="btn btn-go btn-xl" type="submit">✓ Check</button>
+              </form>
+
+              <div id="teach-voice-area" class="voice-capture-area hidden">
+                <button id="btn-teach-voice-record" class="btn btn-voice-rec btn-xl" type="button">
+                  🎤 Tap &amp; Spell Out Loud
+                </button>
+                <p class="hint-text" style="margin:8px 0 0; font-size:0.9rem;">Say each letter: r - a - b - b - i - t</p>
+                <div id="teach-voice-status" class="voice-status-line hidden" role="status" aria-live="polite"></div>
+                <button id="btn-teach-mic-fallback" class="btn btn-secondary btn-compact hidden" type="button" style="margin-top:8px;">
+                  ⌨️ Type instead (Fallback)
+                </button>
+              </div>
+
+              <div id="teach-paper-area" class="paper-capture-area hidden">
+                <div class="camera-snap-hero">
+                  <label id="btn-teach-take-photo" class="btn btn-camera-snap btn-xl" for="teach-camera-input">
+                    📷 Take Photo
+                  </label>
+                  <input id="teach-camera-input" type="file" accept="image/*" capture="environment" class="sr-only-input" />
+                </div>
+
+                <div id="teach-camera-spinner" class="camera-spinner-row hidden" role="status" aria-live="polite">
+                  <span class="mini-spinner" aria-hidden="true"></span>
+                  <span>Checking your handwriting...</span>
+                </div>
+
+                <div id="teach-qr-status" class="status-banner status-waiting">
+                  <span id="teach-qr-status-text">Preparing QR...</span>
+                  <span id="teach-sse-badge" style="font-size:0.78rem; opacity:0.85;">SSE</span>
+                </div>
+
+                <details class="qr-secondary-details" open>
+                  <summary class="qr-secondary-summary">
+                    <span>📱 Or scan QR with another phone</span>
+                    <span id="teach-qr-countdown" class="pill">--:--</span>
+                  </summary>
+                  <div class="qr-panel" style="margin-top:12px;">
+                    <div id="teach-qr-svg" class="qr-box"><span>QR...</span></div>
+                    <div class="stack-sm">
+                      <div class="row">
+                        <a id="teach-mobile-link" class="btn btn-secondary btn-compact" href="#" target="_blank" rel="noopener">📱 Open Phone Page</a>
+                        <button id="btn-teach-refresh-qr" class="btn btn-secondary btn-compact" type="button" title="Refresh QR">↻</button>
+                      </div>
+                      <label class="quiet-link-btn" for="teach-file-input" style="display:inline-block; text-align:left; padding-left:0;">
+                        📁 Upload test photo from computer
+                      </label>
+                      <input id="teach-file-input" type="file" accept="image/*" class="sr-only-input" />
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            <div id="teach-recall-feedback" class="feedback-panel hidden">
+              <div id="teach-recall-hero" class="feedback-hero compact-hero"></div>
+              <div id="teach-recall-paper-result" class="hidden"></div>
+              <div id="teach-recall-diff-wrap" class="diff-wrap hidden">
+                <div id="teach-recall-diff-tiles" class="word-compare-stack"></div>
+                <p id="teach-recall-diff-caption" class="compare-caption"></p>
+              </div>
+              <div id="teach-recall-mnemonic-card" class="mnemonic-spotlight compact-mnemonic hidden"></div>
+              <div id="teach-recall-micro" class="micro-celebration-banner hidden"></div>
+              <div id="teach-recall-meter" class="progress-meter-inline hidden">
+                <div id="teach-recall-meter-dots" class="meter-dots-row"></div>
+                <span id="teach-recall-meter-label" class="hint-text" style="font-size:0.86rem; font-weight:700;"></span>
+              </div>
+              <div class="single-action-bar" style="gap:10px;">
+                <button id="btn-teach-recall-retry-paper" class="btn btn-sunny btn-xl hidden" type="button">📷 Try Again on Paper</button>
+                <button id="btn-teach-next-word" class="btn btn-go btn-xl" type="button">Next Word →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         VIEW 3: WORD LADDER & TIMELINE
+         ============================================================ -->
+    <section id="view-ladder" class="tab-panel hidden" aria-label="Word Ladder and Parent Tools">
+      <div class="card-white ladder-toolbar">
+        <div class="row" style="flex:1; min-width:220px;">
+          <input id="ladder-search-input" type="text" placeholder="Search words..." style="max-width:240px;" />
+          <span id="ladder-stats-text" class="hint-text" style="font-size:0.88rem;">Loading...</span>
+        </div>
+        <div class="row">
+          <button id="btn-refresh-words" class="btn btn-secondary btn-compact" type="button">↻</button>
+          <button id="btn-open-add-modal" class="btn btn-go btn-compact" type="button">+ Add Words</button>
+        </div>
+      </div>
+
+      <div id="ladder-tiers-container" class="ladder-tiers"></div>
+
+      <details id="ladder-level0-tray" class="card level0-tray ladder-level-details">
+        <summary class="level0-summary ladder-level-summary">
+          <div class="row">
+            <span class="tier-badge tier-0">🌰 Level 0</span>
+            <strong>Not Started Yet</strong>
+            <span id="level0-count-pill" class="pill">0</span>
+          </div>
+          <span class="ladder-chevron" aria-hidden="true">▾</span>
+        </summary>
+        <div id="level0-words-grid" class="ladder-word-grid" style="margin-top:14px;"></div>
+      </details>
+    </section>
+
+    <!-- ============================================================
+         VIEW 4: EDUCATIONAL APPROACH & CURRICULUM GUIDE (PARENTS)
+         ============================================================ -->
+    <section id="view-guide" class="tab-panel hidden" aria-label="Educational Approach and Curriculum Guide">
+      <div class="guide-header-bar">
+        <div>
+          <h2 style="margin:0; font-size:1.5rem;">📖 Learning Guide</h2>
+          <p class="hint-text" style="margin:3px 0 0; font-size:0.92rem;">
+            How phonics, handwriting-first practice, and spaced repetition help Grade 1 spellers build lasting mastery.
+          </p>
+        </div>
+        <div class="guide-subtabs" role="tablist" aria-label="Guide sections">
+          <button id="guide-tab-method" class="guide-tab-btn active" type="button" role="tab" aria-selected="true" data-guide-tab="method">
+            🧠 How It Works
+          </button>
+          <button id="guide-tab-ladder" class="guide-tab-btn" type="button" role="tab" aria-selected="false" data-guide-tab="ladder">
+            🌱 Climbing the Ladder
+          </button>
+          <button id="guide-tab-units" class="guide-tab-btn" type="button" role="tab" aria-selected="false" data-guide-tab="units">
+            📚 Curriculum Units
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: HOW IT WORKS -->
+      <div id="guide-panel-method" class="guide-panel stack-md">
+        <div class="card-white guide-card">
+          <h3>✨ Why <code>1 See → 2 Spell Aloud → 3 Write</code>?</h3>
+          <p class="guide-lead">
+            Built on the research-backed <strong>Look–Say–Spell–Cover–Write–Check</strong> routine and <strong>Orthographic Mapping</strong> (Ehri):
+          </p>
+          <div class="guide-steps-grid">
+            <div class="guide-step-tile">
+              <div class="guide-step-num">1. 👀 See &amp; Hear</div>
+              <p>Color-coded phonics chunks and optional voice-synced mnemonics connect the word's <em>sounds</em> to its exact <em>letter patterns</em>.</p>
+            </div>
+            <div class="guide-step-tile">
+              <div class="guide-step-num">2. 🎤 Spell Aloud</div>
+              <p>Saying each letter out loud while looking binds <strong>eyes + voice + letter order</strong> with <strong>zero pencil fatigue</strong>—no tedious copying on paper.</p>
+            </div>
+            <div class="guide-step-tile">
+              <div class="guide-step-num">3. ✏️ Write from Memory</div>
+              <p>The word is hidden so the child retrieves it from memory and writes it on paper—saving handwriting energy for the step that builds real retention (just <strong>1 photo per word</strong>!).</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-white guide-card">
+          <h3>✏️ Handwriting vs. 🎤 Vocal Spelling vs. ⌨️ Typing</h3>
+          <div class="guide-table-wrap">
+            <table class="guide-table">
+              <thead>
+                <tr>
+                  <th>Mode</th>
+                  <th>When Used</th>
+                  <th>Treasure</th>
+                  <th>Why It Matters</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>📷 Handwriting on Paper</strong></td>
+                  <td>~70% of Practice; <strong>100% on Levels 4–5</strong> &amp; Teach Step 3</td>
+                  <td><span class="pill ok">+2 🪙</span></td>
+                  <td>Builds the deepest motor-orthographic memory and catches real-world letter reversals (<code>b/d</code>, <code>p/q</code>) and spacing.</td>
+                </tr>
+                <tr>
+                  <td><strong>🎤 Vocal Spelling (Mic)</strong></td>
+                  <td>~30% of Practice (Levels 0–3) &amp; Teach Step 2</td>
+                  <td><span class="pill">+1 🪙</span></td>
+                  <td>Isolates pure phoneme-to-letter recall out loud so children can get extra reps without hand fatigue.</td>
+                </tr>
+                <tr>
+                  <td><strong>⌨️ Typing (Fallback)</strong></td>
+                  <td>Hidden by default; fallback only</td>
+                  <td><span class="pill">+1 🪙</span></td>
+                  <td>Unlocks automatically if the mic is unavailable or the AI hits a rate limit, or via PIN-locked <code>⚙️ Parental Controls</code> on mic-less desktops.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card-white guide-card">
+          <h3>❤️ Heart Words &amp; Synced Visual Mnemonics</h3>
+          <p style="margin:0; line-height:1.6;">
+            Most Grade 1 words follow regular phonics patterns, but "Heart Words" (rule exceptions like <strong>their</strong> vs <strong>there</strong>, <strong>said</strong>, and <strong>would / could</strong>) have tricky letters that must be remembered by heart. When a word has a mnemonic, our voice highlights the tricky letter right as it explains the memory hook—and if a child misses it, a gentle 2-row comparison spotlights only the exact letter that differed.
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 2: CLIMBING THE LADDER -->
+      <div id="guide-panel-ladder" class="guide-panel stack-md hidden">
+        <div class="card-white guide-card">
+          <h3>🌱 The 6-Level Mastery Ladder</h3>
+          <p class="guide-lead">
+            Promotion requires both accuracy and <strong>distinct-day spacing</strong>—so cramming a word 3 times in one afternoon never falsely marks it "Mastered."
+          </p>
+          <div class="guide-table-wrap">
+            <table class="guide-table">
+              <thead>
+                <tr>
+                  <th>Level</th>
+                  <th>Promotion to Next Level</th>
+                  <th>Rest Cooldown</th>
+                  <th>Practice Mode</th>
+                  <th>Gentle Step-Back</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>🌰 Level 0</strong><br /><span class="hint-text">New</span></td>
+                  <td>Complete Teach Lesson recall (or 1 correct)</td>
+                  <td>None</td>
+                  <td>📷 / 🎤</td>
+                  <td>Stays at L0; retries with hint</td>
+                </tr>
+                <tr>
+                  <td><strong>🌱 Level 1</strong><br /><span class="hint-text">Sprout</span></td>
+                  <td>2 correct streak + ≥75% recent accuracy</td>
+                  <td>2 hours</td>
+                  <td>📷 / 🎤</td>
+                  <td>2 misses in a row flags gentle Re-Teach</td>
+                </tr>
+                <tr>
+                  <td><strong>🌿 Level 2</strong><br /><span class="hint-text">Growing</span></td>
+                  <td>3 correct streak across <strong>≥2 distinct days</strong></td>
+                  <td>6 hours</td>
+                  <td>📷 / 🎤</td>
+                  <td>2 misses steps back to 🌱 L1</td>
+                </tr>
+                <tr>
+                  <td><strong>🌷 Level 3</strong><br /><span class="hint-text">Blooming</span></td>
+                  <td>3 correct streak across <strong>≥2 distinct days</strong> (≥80% recent)</td>
+                  <td>12 hours</td>
+                  <td>📷 / 🎤</td>
+                  <td>2 misses steps back to 🌿 L2</td>
+                </tr>
+                <tr>
+                  <td><strong>🌻 Level 4</strong><br /><span class="hint-text">Strong</span></td>
+                  <td>3 correct streak across <strong>≥3 distinct days</strong> (≥85% recent)</td>
+                  <td>24 hours</td>
+                  <td><strong>📷 Paper Only</strong></td>
+                  <td>Miss steps back to 🌷 L3 for fresh practice</td>
+                </tr>
+                <tr>
+                  <td><strong>⭐ Level 5</strong><br /><span class="hint-text">Mastered</span></td>
+                  <td>Long-term periodic review!</td>
+                  <td>48 hours</td>
+                  <td><strong>📷 Paper Only</strong></td>
+                  <td>Miss gently visits 🌻 L4 to refresh</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="guide-two-col">
+          <div class="card-white guide-card">
+            <h3>⚡ Re-Practice Priority Score (0–100)</h3>
+            <p class="hint-text" style="margin:0 0 12px; font-size:0.88rem;">
+              Every word gets a simple 0–100 score so Daily Practice automatically picks the words that help your child grow the most right now:
+            </p>
+            <div class="priority-bar" aria-label="Re-Practice Priority Score Weights">
+              <div class="prio-seg prio-overdue" style="width:40%;" title="Time Since Last Seen: up to 40 pts">⏰ 40</div>
+              <div class="prio-seg prio-tier" style="width:25%;" title="Newer Levels First: up to 25 pts">🌱 25</div>
+              <div class="prio-seg prio-struggle" style="width:25%;" title="Extra Help for Tricky Words: up to 25 pts">💪 25</div>
+              <div class="prio-seg prio-near" style="width:10%;" title="Almost Ready to Level Up: up to 10 pts">⭐ 10</div>
+            </div>
+            <div class="prio-factors-grid">
+              <div class="prio-factor-card">
+                <div class="prio-factor-title">⏰ Time Since Last Seen <span class="prio-pts">up to 40 pts</span></div>
+                <p>The longer it has been since a word's rest break ended, the higher it climbs.</p>
+              </div>
+              <div class="prio-factor-card">
+                <div class="prio-factor-title">🌱 Newer Levels First <span class="prio-pts">up to 25 pts</span></div>
+                <p>Words still growing in Levels 1–3 get more practice than mastered words.</p>
+              </div>
+              <div class="prio-factor-card">
+                <div class="prio-factor-title">💪 Extra Help for Tricky Words <span class="prio-pts">up to 25 pts</span></div>
+                <p>Any word missed recently or flagged for re-teach gets a boost right away.</p>
+              </div>
+              <div class="prio-factor-card">
+                <div class="prio-factor-title">⭐ Almost Ready to Level Up <span class="prio-pts">up to 10 pts</span></div>
+                <p>A word just 1 win away from its next level gets a friendly nudge.</p>
+              </div>
+            </div>
+
+            <div class="prio-example-box">
+              <div class="prio-example-heading">Example: How 3 Words Get Picked</div>
+              <div class="prio-example-grid">
+                <div class="prio-ex-card ex-top">
+                  <div class="prio-ex-word">their</div>
+                  <div class="prio-ex-meta">Level 2, missed 2 days ago</div>
+                  <div class="prio-ex-score">82 pts → Picked first!</div>
+                </div>
+                <div class="prio-ex-card ex-mid">
+                  <div class="prio-ex-word">bag</div>
+                  <div class="prio-ex-meta">Level 5, mastered 3 days ago</div>
+                  <div class="prio-ex-score">12 pts → Waits for later</div>
+                </div>
+                <div class="prio-ex-card ex-rest">
+                  <div class="prio-ex-word">shop</div>
+                  <div class="prio-ex-meta">Practiced 20 min ago</div>
+                  <div class="prio-ex-score">😴 Resting → Skipped until cooldown ends</div>
+                </div>
+              </div>
+            </div>
+
+            <p class="prio-summary-line">
+              <strong>In short:</strong> recently missed and overdue Level 1–3 words bubble up first, while mastered words only pop back up every few weeks for a quick check-in.
+            </p>
+          </div>
+
+          <div class="card-white guide-card">
+            <h3>🪙 Treasure &amp; Celebrations</h3>
+            <p class="hint-text" style="margin:0 0 12px; font-size:0.88rem;">
+              Every honest try builds the Treasure Chest—rewarding effort and handwriting, not just perfection:
+            </p>
+            <ul class="guide-bullet-list">
+              <li><strong>📷 Handwriting Win:</strong> <code>+2 🪙</code> (includes <code>✏️ +1 Writing Bonus</code>)</li>
+              <li><strong>🎤 Vocal Spelling Win:</strong> <code>+1 🪙</code></li>
+              <li><strong>🌱 Level-Up Bonus:</strong> <code>+1 🪙</code> + joyful sprout-to-star celebration</li>
+              <li><strong>🏆 Breakthrough:</strong> Special trophy celebration when conquering a word after earlier misses!</li>
+              <li><strong>📈 Closer Than Last Time:</strong> Encouraging micro-banner whenever a retry improves over the prior try.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CURRICULUM UNITS (LIVE FROM /api/spelling/units) -->
+      <div id="guide-panel-units" class="guide-panel stack-md hidden">
+        <div class="card-white guide-card" style="padding:14px 18px;">
+          <div class="row" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <div>
+              <strong style="font-size:1rem;">Blast Foundations Grade 1 Scope &amp; Sequence</strong>
+              <p class="hint-text" style="margin:2px 0 0; font-size:0.86rem;">
+                Each unit builds on the previous phonics skill. Tap <strong>🎯 Practice Unit</strong> to jump right in.
+              </p>
+            </div>
+            <span id="guide-units-count-pill" class="pill">Loading...</span>
+          </div>
+        </div>
+        <div id="guide-units-list" class="guide-units-list">
+          <p class="hint-text">Loading curriculum units...</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============================================================
+       LEVEL-UP & BREAKTHROUGH CELEBRATION OVERLAY (SYMBOL-DRIVEN)
+       ============================================================ -->
+  <div id="levelup-overlay" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="levelup-word">
+    <div id="levelup-card" class="celebration-modal">
+      <div class="celebration-sparkles" aria-hidden="true">
+        <span class="sp sp-1">✨</span>
+        <span class="sp sp-2">⭐</span>
+        <span class="sp sp-3">✨</span>
+        <span class="sp sp-4">🌟</span>
+      </div>
+
+      <div id="levelup-breakthrough-banner" class="breakthrough-banner hidden">
+        <div class="breakthrough-trophy" aria-hidden="true">🏆🚀</div>
+        <div class="breakthrough-title">You Conquered It!</div>
+      </div>
+
+      <div id="levelup-climb" class="celebration-climb" aria-hidden="true">
+        <span id="levelup-from-icon" class="climb-from">🌰</span>
+        <span class="climb-arrow">➜</span>
+        <span id="levelup-to-icon" class="climb-to">🌱</span>
+      </div>
+
+      <div id="levelup-word" class="celebration-word">play</div>
+
+      <div id="levelup-ladder-bar" class="celebration-ladder-bar" aria-label="Word level progress">
+        <span class="cl-icon" data-cl="1">🌱</span>
+        <span class="cl-icon" data-cl="2">🌿</span>
+        <span class="cl-icon" data-cl="3">🌷</span>
+        <span class="cl-icon" data-cl="4">🌻</span>
+        <span class="cl-icon" data-cl="5">⭐</span>
+      </div>
+
+      <div id="levelup-treasure-chip" class="celebration-treasure-chip hidden"></div>
+
+      <button id="btn-close-levelup" class="btn btn-go btn-xl" type="button" style="min-width:190px;">🌟 Next ➜</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       4-DIGIT PARENT PIN GATE MODAL (FOR PHOTO OVERRIDE)
+       ============================================================ -->
+  <div id="parent-gate-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="parent-gate-title">
+    <div class="parent-gate-card">
+      <div class="row-between" style="margin-bottom:10px;">
+        <strong id="parent-gate-title" style="font-size:1.05rem;">🔒 Enter Parent PIN</strong>
+        <button id="btn-close-parent-gate" class="btn btn-secondary btn-compact" type="button" aria-label="Cancel">✕</button>
+      </div>
+
+      <div id="pin-dots-row" class="pin-dots-row" aria-label="PIN digits entered">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+
+      <input id="parent-pin-input" class="pin-hidden-input" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="4-digit Parent PIN" />
+
+      <div id="pin-keypad" class="pin-keypad" role="group" aria-label="PIN numeric keypad">
+        <button class="pin-key" type="button" data-key="1">1</button>
+        <button class="pin-key" type="button" data-key="2">2</button>
+        <button class="pin-key" type="button" data-key="3">3</button>
+        <button class="pin-key" type="button" data-key="4">4</button>
+        <button class="pin-key" type="button" data-key="5">5</button>
+        <button class="pin-key" type="button" data-key="6">6</button>
+        <button class="pin-key" type="button" data-key="7">7</button>
+        <button class="pin-key" type="button" data-key="8">8</button>
+        <button class="pin-key" type="button" data-key="9">9</button>
+        <button class="pin-key muted" type="button" data-key="clear">C</button>
+        <button class="pin-key" type="button" data-key="0">0</button>
+        <button class="pin-key muted" type="button" data-key="back">⌫</button>
+      </div>
+
+      <p id="parent-gate-error" class="hint-text hidden" style="color:#B45309; text-align:center; margin-top:10px; font-size:0.86rem; font-weight:700;"></p>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       WORD DETAIL & TIMELINE DRAWER
+       ============================================================ -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="word-drawer" class="word-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-word-title">
+    <div class="drawer-header">
+      <div>
+        <div class="row" style="gap:8px;">
+          <h2 id="drawer-word-title" style="margin:0; font-size:1.6rem;">word</h2>
+          <span id="drawer-level-pill" class="pill info">Level 0</span>
+          <span id="drawer-trend-pill" class="pill">Steady</span>
+        </div>
+        <p id="drawer-source-text" class="hint-text" style="font-size:0.84rem; margin-top:2px;"></p>
+      </div>
+      <button id="btn-close-drawer" class="btn btn-secondary btn-compact" type="button" aria-label="Close drawer">✕</button>
+    </div>
+
+    <div class="drawer-body stack-sm">
+      <div class="row-between">
+        <div class="row">
+          <button id="btn-drawer-speak" class="btn btn-listen btn-compact" type="button">🔊 Listen</button>
+          <button id="btn-drawer-slow" class="btn btn-slow btn-compact" type="button">🐢 Slow</button>
+          <button id="btn-drawer-teach" class="btn btn-purple btn-compact" type="button">💡 Teach</button>
+        </div>
+        <span id="drawer-cooldown-pill" class="pill">Ready</span>
+      </div>
+
+      <div class="drawer-metrics">
+        <div class="metric-card">
+          <div class="metric-label">Correct</div>
+          <div id="drawer-correct" class="metric-value" style="color:var(--success-color);">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Missed</div>
+          <div id="drawer-incorrect" class="metric-value" style="color:var(--warning-color);">0</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Priority Score</div>
+          <div id="drawer-repractice-score" class="metric-value" style="color:var(--accent-primary);">--</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Streak (Best)</div>
+          <div id="drawer-streak" class="metric-value">0 (0)</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Last-5 Acc.</div>
+          <div id="drawer-last5" class="metric-value">--</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Distinct Days</div>
+          <div id="drawer-days" class="metric-value">0</div>
+        </div>
+      </div>
+
+      <div class="card-white">
+        <div class="row-between">
+          <span class="section-label" style="margin:0;">Recent Attempts</span>
+          <span class="hint-text" style="font-size:0.82rem;">🪙 <strong id="drawer-tokens">0</strong> tokens</span>
+        </div>
+        <div id="drawer-dot-strip" class="dot-strip large" style="margin-top:8px;"></div>
+      </div>
+
+      <div id="drawer-mnemonic-card" class="mnemonic-spotlight">
+        <div class="row-between" style="margin-bottom:6px;">
+          <div class="section-label" style="color:#4338CA; margin:0;">💡 Memory Trick</div>
+          <button id="btn-drawer-speak-mnemonic" class="btn btn-purple btn-compact hidden" type="button">🔊 Hear Trick</button>
+        </div>
+        <div id="drawer-mnemonic-visual" class="mnemonic-visual-stage hidden"></div>
+        <div id="drawer-builtin-mnemonic" class="hint-text" style="font-size:0.9rem; margin-bottom:8px;"></div>
+        <label class="field-label" for="drawer-mnemonic-input">Custom Memory Trick</label>
+        <textarea id="drawer-mnemonic-input" rows="2" placeholder="Add a short memory trick..."></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button id="btn-drawer-save-mnemonic" class="btn btn-go btn-compact" type="button">Save Trick</button>
+          <span id="drawer-mnemonic-status" class="hint-text" style="font-size:0.84rem;"></span>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-label">Attempt Timeline</div>
+        <div id="drawer-timeline-list" class="timeline-log">
+          <p class="hint-text">No attempts yet.</p>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============================================================
+       + ADD WORD / BULK PASTE MODAL
+       ============================================================ -->
+  <div id="add-word-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+    <div class="add-modal-card">
+      <div class="row-between" style="margin-bottom:14px;">
+        <h2 id="add-modal-title" style="margin:0; font-size:1.3rem;">Add Spelling Words</h2>
+        <button id="btn-close-add-modal" class="btn btn-secondary btn-compact" type="button" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="mode-toggle" style="margin-bottom:16px;" role="tablist">
+        <button id="add-tab-single" class="mode-toggle-btn active" type="button" data-addtab="single">Single Word</button>
+        <button id="add-tab-bulk" class="mode-toggle-btn" type="button" data-addtab="bulk">Bulk Paste School List</button>
+      </div>
+
+      <form id="single-word-form" class="stack-sm">
+        <div class="row" style="gap:12px;">
+          <div style="flex:1; min-width:160px;">
+            <label class="field-label" for="add-word-text">Spelling Word *</label>
+            <input id="add-word-text" type="text" required placeholder="e.g. because" />
+          </div>
+          <div style="flex:1; min-width:160px;">
+            <label class="field-label" for="add-word-source">Source</label>
+            <input id="add-word-source" type="text" value="parent_custom" placeholder="e.g. school_email" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="add-word-sentence">Example Sentence (optional)</label>
+          <input id="add-word-sentence" type="text" placeholder="e.g. We stayed inside because it rained." />
+        </div>
+        <div>
+          <label class="field-label" for="add-word-tip">Phonics / Teaching Tip (optional)</label>
+          <input id="add-word-tip" type="text" placeholder="e.g. Break into be + cause" />
+        </div>
+        <label class="row" style="cursor:pointer; font-size:0.92rem;">
+          <input id="add-word-exception" type="checkbox" />
+          <span><strong>♥ Rule Exception</strong> — show Memory Trick right away</span>
+        </label>
+        <div>
+          <label class="field-label" for="add-word-mnemonic">Memory Trick (optional)</label>
+          <textarea id="add-word-mnemonic" rows="2" placeholder="e.g. Big Elephants Can Always Understand Small Elephants"></textarea>
+        </div>
+        <div class="row" style="gap:12px;">
+          <div style="flex:1; min-width:140px;">
+            <label class="field-label" for="add-word-contrast">Look-Alike Word (optional)</label>
+            <input id="add-word-contrast" type="text" placeholder="e.g. there" />
+          </div>
+          <div style="flex:2; min-width:180px;">
+            <label class="field-label" for="add-word-contrast-note">Contrast Note (optional)</label>
+            <input id="add-word-contrast-note" type="text" placeholder="e.g. 'there' has 'here' inside it for a place" />
+          </div>
+        </div>
+        <div id="add-single-status" class="hint-text" style="font-size:0.88rem;"></div>
+        <div class="row" style="justify-content:flex-end;">
+          <button id="btn-submit-single-word" class="btn btn-go" type="submit">Add Word</button>
+        </div>
+      </form>
+
+      <form id="bulk-word-form" class="stack-sm hidden">
+        <p class="hint-text" style="font-size:0.9rem;">
+          Paste weekly school spelling words (one per line or comma-separated).
+        </p>
+        <div>
+          <label class="field-label" for="bulk-word-source">Source Label</label>
+          <input id="bulk-word-source" type="text" value="school_email" placeholder="e.g. school_email:Week 12" />
+        </div>
+        <div>
+          <label class="field-label" for="bulk-words-textarea">Words List *</label>
+          <textarea id="bulk-words-textarea" rows="6" placeholder="their&#10;said&#10;friend&#10;because"></textarea>
+        </div>
+        <div id="add-bulk-status" class="hint-text" style="font-size:0.88rem;"></div>
+        <div class="row" style="justify-content:flex-end;">
+          <button id="btn-submit-bulk-words" class="btn btn-go" type="submit">Import All Words</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       TREASURE COLLECTION GRAPH MODAL
+       ============================================================ -->
+  <div id="treasure-history-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="treasure-modal-title">
+    <div class="treasure-modal-card">
+      <div class="row-between" style="margin-bottom:14px;">
+        <div class="row" style="gap:8px;">
+          <span style="font-size:1.45rem;" aria-hidden="true">🧰</span>
+          <h2 id="treasure-modal-title" style="margin:0; font-size:1.35rem;">My Treasure</h2>
+        </div>
+        <div class="row" style="gap:8px;">
+          <div id="treasure-chart-toggle" class="mode-toggle mini" role="tablist" aria-label="Chart mode">
+            <button id="treasure-view-days" class="mode-toggle-btn" type="button" data-chart="days">By Day</button>
+            <button id="treasure-view-timeline" class="mode-toggle-btn active" type="button" data-chart="timeline">Timeline</button>
+          </div>
+          <button id="btn-close-treasure-modal" class="btn btn-secondary btn-compact" type="button" aria-label="Close treasure modal">✕</button>
+        </div>
+      </div>
+
+      <div class="treasure-stats-row">
+        <div class="treasure-stat-card">
+          <div class="metric-label">🧰 Balance</div>
+          <div id="treasure-stat-total" class="metric-value" style="color:#B45309;">0</div>
+        </div>
+        <div class="treasure-stat-card">
+          <div class="metric-label">✨ Earned</div>
+          <div id="treasure-stat-earned" class="metric-value" style="color:var(--success-color);">0</div>
+        </div>
+        <div class="treasure-stat-card">
+          <div class="metric-label">🎁 Spent</div>
+          <div id="treasure-stat-spent" class="metric-value" style="color:#7C3AED;">0</div>
+        </div>
+        <div class="treasure-stat-card">
+          <div class="metric-label">📅 Days</div>
+          <div id="treasure-stat-days" class="metric-value">0</div>
+        </div>
+        <div class="treasure-stat-card">
+          <div class="metric-label">🏆 Best Day</div>
+          <div id="treasure-stat-best" class="metric-value" style="color:var(--success-color);">--</div>
+        </div>
+      </div>
+
+      <div class="redeem-bar-wrap">
+        <button id="btn-open-redeem-tokens" class="btn btn-secondary btn-compact" type="button">
+          🎁 Parent: Redeem Coins
+        </button>
+      </div>
+
+      <form id="redeem-tokens-form" class="redeem-tokens-box hidden" autocomplete="off">
+        <div class="row-between" style="margin-bottom:8px;">
+          <strong style="font-size:0.94rem;">🎁 Redeem Treasure Coins</strong>
+          <span id="redeem-available-pill" class="pill" style="font-size:0.78rem;">0 available</span>
+        </div>
+
+        <div id="redeem-quick-pills" class="redeem-quick-pills" role="group" aria-label="Quick coin amounts">
+          <button class="redeem-pill-btn" type="button" data-redeem="5">-5</button>
+          <button class="redeem-pill-btn" type="button" data-redeem="10">-10</button>
+          <button class="redeem-pill-btn" type="button" data-redeem="20">-20</button>
+          <button class="redeem-pill-btn" type="button" data-redeem="all">All</button>
+        </div>
+
+        <div class="redeem-inputs-row">
+          <div style="flex:0 0 110px;">
+            <label class="field-label" for="redeem-tokens-amount">Coins</label>
+            <input id="redeem-tokens-amount" type="number" min="1" step="1" placeholder="10" required />
+          </div>
+          <div style="flex:1 1 180px;">
+            <label class="field-label" for="redeem-tokens-note">Reward Note (optional)</label>
+            <input id="redeem-tokens-note" type="text" maxlength="120" placeholder="e.g. Ice cream, Lego, extra story..." />
+          </div>
+        </div>
+
+        <div id="redeem-tokens-msg" class="redeem-msg hidden" role="status" aria-live="polite"></div>
+
+        <div class="row" style="justify-content:flex-end; gap:8px; margin-top:10px;">
+          <button id="btn-cancel-redeem-tokens" class="btn btn-secondary btn-compact" type="button">Cancel</button>
+          <button id="btn-confirm-redeem-tokens" class="btn btn-go btn-compact" type="submit">🎁 Spend Coins</button>
+        </div>
+      </form>
+
+      <div id="treasure-chart-container" class="treasure-chart-box" aria-label="Treasure collection chart"></div>
+
+      <div style="margin-top:14px;">
+        <div class="section-label">Recent Treasure Drops</div>
+        <div id="treasure-recent-list" class="treasure-recent-list"></div>
+      </div>
+
+      <div id="treasure-redemptions-section" class="hidden" style="margin-top:14px;">
+        <div class="section-label">🎁 Recent Redemptions</div>
+        <div id="treasure-redemptions-list" class="treasure-recent-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       + ADD CHILD PROFILE MODAL
+       ============================================================ -->
+  <div id="add-profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-profile-title">
+    <div class="add-profile-card">
+      <div class="row-between" style="margin-bottom:14px;">
+        <h2 id="add-profile-title" style="margin:0; font-size:1.3rem;">Add a Child</h2>
+        <button id="btn-close-add-profile" class="btn btn-secondary btn-compact" type="button" aria-label="Close modal">✕</button>
+      </div>
+
+      <form id="add-profile-form" class="stack-sm">
+        <div>
+          <label class="field-label" for="add-profile-name">Child's Name *</label>
+          <input id="add-profile-name" type="text" required maxlength="32" placeholder="e.g. Maya" autocomplete="off" />
+        </div>
+
+        <div>
+          <span class="field-label">Pick an Animal Avatar</span>
+          <div id="avatar-picker-grid" class="avatar-picker-grid" role="radiogroup" aria-label="Animal avatar">
+            <button class="avatar-opt" type="button" data-avatar="🦁">🦁</button>
+            <button class="avatar-opt active" type="button" data-avatar="🦊">🦊</button>
+            <button class="avatar-opt" type="button" data-avatar="🐼">🐼</button>
+            <button class="avatar-opt" type="button" data-avatar="🦄">🦄</button>
+            <button class="avatar-opt" type="button" data-avatar="🐸">🐸</button>
+            <button class="avatar-opt" type="button" data-avatar="🦕">🦕</button>
+            <button class="avatar-opt" type="button" data-avatar="🐙">🐙</button>
+            <button class="avatar-opt" type="button" data-avatar="🐝">🐝</button>
+          </div>
+        </div>
+
+        <div id="add-profile-status" class="hint-text" style="font-size:0.86rem;"></div>
+        <div class="row" style="justify-content:flex-end; margin-top:6px;">
+          <button id="btn-submit-profile" class="btn btn-go btn-lg" type="submit">Create Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       FIRST-TIME PRE-LESSON PARENT UNIT BRIEFING MODAL
+       ============================================================ -->
+  <div id="parent-unit-briefing-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="briefing-unit-name">
+    <div class="briefing-modal-card">
+      <div class="row-between" style="align-items:flex-start; gap:10px;">
+        <div>
+          <div class="briefing-kicker">👨‍👩‍👦 Quick Parent Tip</div>
+          <h2 id="briefing-unit-name" style="margin:2px 0 6px; font-size:1.35rem;">Unit Coaching</h2>
+          <div id="briefing-rule-pill" class="guide-rule-pill"></div>
+        </div>
+        <button id="btn-close-briefing" class="btn btn-secondary btn-compact" type="button" aria-label="Close parent tip">✕</button>
+      </div>
+
+      <p id="briefing-background" class="guide-unit-bg" style="margin-top:10px;"></p>
+
+      <div class="briefing-steps-wrap">
+        <div class="briefing-steps-title">👨‍👩‍👦 How to Coach This Unit</div>
+        <ol id="briefing-parent-steps" class="briefing-steps-list"></ol>
+      </div>
+
+      <div id="briefing-watch-out" class="briefing-watch-box"></div>
+
+      <div class="briefing-footer">
+        <button id="btn-briefing-start" class="btn btn-go btn-xl" type="button" style="width:100%;">
+          🚀 Got It — Let's Start!
+        </button>
+        <label class="row" style="cursor:pointer; justify-content:center; font-size:0.86rem; color:var(--text-secondary); margin-top:10px;">
+          <input id="toggle-briefing-remind-again" type="checkbox" />
+          <span>Remind me again next time</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       IN-APP 2x AUTO-ZOOM CAMERA VIEWFINDER MODAL
+       ============================================================ -->
+  <div id="camera-viewfinder-modal" class="camera-modal hidden" role="dialog" aria-modal="true" aria-label="Paper Camera Viewfinder">
+    <div class="camera-top-bar">
+      <span id="camera-zoom-status" class="camera-zoom-badge">🔍 2x Zoom</span>
+      <button id="btn-camera-close" class="camera-close-btn" type="button" aria-label="Close camera">✕</button>
+    </div>
+
+    <div class="camera-stage">
+      <video id="camera-video" class="camera-video" autoplay playsinline muted></video>
+      <div class="camera-guide-overlay" aria-hidden="true">
+        <div class="camera-guide-box">
+          <span class="camera-guide-label">Center your word inside the box</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="camera-bottom-bar">
+      <div id="camera-zoom-pills" class="camera-zoom-pills" role="group" aria-label="Camera zoom">
+        <button class="camera-zoom-pill" type="button" data-zoom="1">1x</button>
+        <button class="camera-zoom-pill active" type="button" data-zoom="2">2x</button>
+        <button class="camera-zoom-pill" type="button" data-zoom="3">3x</button>
+      </div>
+      <div class="camera-shutter-row">
+        <button id="btn-camera-shutter" class="camera-shutter-btn" type="button" aria-label="Take Photo">
+          <span class="camera-shutter-inner"></span>
+        </button>
+      </div>
+      <button id="btn-camera-native-fallback" class="camera-native-link" type="button">
+        Use phone camera app
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       FULL-SCREEN DISTRACTION-FREE VOICE RECORDING FOCUS OVERLAY
+       ============================================================ -->
+  <div id="voice-focus-overlay" class="voice-focus-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="voice-focus-prompt">
+    <button id="btn-voice-focus-cancel" class="voice-focus-cancel" type="button" aria-label="Cancel recording">✕</button>
+    <div class="voice-focus-center">
+      <!-- Shown ONLY in Teach Step 2 (Spell Aloud while looking); hidden in Practice/Step 3 -->
+      <div id="voice-focus-word-display" class="phonics-chunks-row voice-focus-word-display hidden"></div>
+      <div id="voice-focus-orb" class="voice-focus-orb is-recording" aria-hidden="true">
+        <span class="voice-ring voice-ring-1"></span>
+        <span class="voice-ring voice-ring-2"></span>
+        <span class="voice-orb-core">🎤</span>
+      </div>
+      <div id="voice-focus-prompt" class="voice-focus-prompt">Spell it out loud...</div>
+      <button id="btn-voice-focus-done" class="btn btn-voice-done btn-xl" type="button">
+        ⏹ Done Spelling
+      </button>
+    </div>
+  </div>
+
+  <script src="/static/spelling.js"></script>
+</body>
+</html>

@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>AI Tutor — Capture Paper Work</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <style>
+    .camera-modal {
+      position: fixed; inset: 0; z-index: 250; background: #0B1120;
+      display: flex; flex-direction: column; justify-content: space-between; color: #FFFFFF;
+    }
+    .camera-modal.hidden { display: none; }
+    .camera-top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px; z-index: 2;
+    }
+    .camera-zoom-badge {
+      padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,0.14);
+      font-size: 0.86rem; font-weight: 800;
+    }
+    .camera-close-btn {
+      width: 42px; height: 42px; border-radius: 999px; border: 2px solid rgba(255,255,255,0.24);
+      background: rgba(15,23,42,0.7); color: #FFFFFF; font-size: 1.1rem; font-weight: 800; cursor: pointer;
+    }
+    .camera-stage {
+      position: relative; flex: 1 1 auto; overflow: hidden;
+      display: flex; align-items: center; justify-content: center; background: #000000;
+    }
+    .camera-video {
+      width: 100%; height: 100%; object-fit: cover;
+      transform-origin: center center; transition: transform 0.16s ease-out;
+    }
+    .camera-guide-overlay {
+      position: absolute; inset: 0; pointer-events: none;
+      display: flex; align-items: center; justify-content: center; padding: 24px;
+    }
+    .camera-guide-box {
+      width: min(86vw, 440px); height: min(36vh, 210px);
+      border: 2.5px dashed rgba(255,255,255,0.78); border-radius: 20px;
+      box-shadow: 0 0 0 9999px rgba(11,17,32,0.36);
+      display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
+    }
+    .camera-guide-label {
+      background: rgba(15,23,42,0.72); color: #F8FAFC;
+      font-size: 0.84rem; font-weight: 700; padding: 4px 11px; border-radius: 999px;
+    }
+    .camera-bottom-bar {
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      padding: 16px 18px 24px; background: rgba(11,17,32,0.94); z-index: 2;
+    }
+    .camera-zoom-pills {
+      display: inline-flex; gap: 8px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,0.12);
+    }
+    .camera-zoom-pill {
+      min-width: 48px; height: 36px; border-radius: 999px; border: none;
+      background: transparent; color: #E2E8F0; font-size: 0.92rem; font-weight: 800; cursor: pointer;
+    }
+    .camera-zoom-pill.active { background: #FACC15; color: #0F172A; }
+    .camera-shutter-btn {
+      width: 78px; height: 78px; border-radius: 999px; border: 4px solid #FFFFFF;
+      background: rgba(255,255,255,0.16); padding: 6px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .camera-shutter-inner { width: 100%; height: 100%; border-radius: 999px; background: #FFFFFF; }
+    .camera-native-link {
+      border: none; background: transparent; color: #CBD5E1;
+      font-size: 0.86rem; font-weight: 700; text-decoration: underline; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="mobile-shell stack">
+    <header>
+      <div class="row-between">
+        <strong style="font-size:1.15rem;">AI Tutor Paper Camera</strong>
+        <span id="mobile-timer" class="pill">--:--</span>
+      </div>
+    </header>
+
+    <div id="mobile-error-card" class="card hidden" style="border-color:#FECACA; background:#FEF2F2;">
+      <strong style="color:#991B1B;">Session Unavailable</strong>
+      <p id="mobile-error-text" style="color:#991B1B; margin:8px 0 0;"></p>
+    </div>
+
+    <div id="mobile-main" class="stack hidden">
+      <div class="card">
+        <div class="section-label">Question on Computer</div>
+        <div id="mobile-prompt" class="prompt-display" style="font-size:1.28rem;"></div>
+        <p id="mobile-hint" class="hint-text"></p>
+      </div>
+
+      <div class="card stack-sm">
+        <label id="btn-mobile-take-photo" class="capture-drop" for="camera-input">
+          <span style="font-size:1.8rem;">📷</span>
+          <span>Tap to Photograph Paper</span>
+          <span style="font-size:0.86rem; font-weight:500; color:var(--text-secondary);">Hold phone flat above the page in bright light</span>
+        </label>
+        <input id="camera-input" type="file" accept="image/*" capture="environment" class="sr-only-input" />
+
+        <label class="btn btn-secondary" for="gallery-input" style="width:100%;">
+          Or Choose Existing Photo
+        </label>
+        <input id="gallery-input" type="file" accept="image/*" class="sr-only-input" />
+
+        <div id="preview-wrap" class="stack-sm hidden">
+          <img id="mobile-preview-img" class="photo-preview" alt="Paper work preview" />
+          <div class="row" style="justify-content:space-between;">
+            <label style="font-size:0.85rem; color:var(--text-secondary);">Mode:</label>
+            <select id="mobile-mode-select" style="width:auto; padding:6px 10px; font-size:0.88rem;">
+              <option value="gemini">Gemini Vision</option>
+              <option value="mock">Mock Mode</option>
+              <option value="local_ollama">Local Ollama</option>
+            </select>
+          </div>
+          <button id="btn-upload-photo" class="btn-primary btn-lg" type="button" style="width:100%;">
+            Send Photo to Computer
+          </button>
+        </div>
+      </div>
+
+      <div id="mobile-result-card" class="card hidden">
+        <div id="mobile-result-banner" class="feedback-hero"></div>
+        <p id="mobile-result-sub" class="hint-text" style="margin-top:10px;"></p>
+        <button id="btn-retake" class="btn-secondary btn-lg" type="button" style="width:100%; margin-top:12px;">
+          Take Another Photo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="camera-viewfinder-modal" class="camera-modal hidden" role="dialog" aria-modal="true" aria-label="Paper Camera Viewfinder">
+    <div class="camera-top-bar">
+      <span id="camera-zoom-status" class="camera-zoom-badge">🔍 2x Zoom</span>
+      <button id="btn-camera-close" class="camera-close-btn" type="button" aria-label="Close camera">✕</button>
+    </div>
+    <div class="camera-stage">
+      <video id="camera-video" class="camera-video" autoplay playsinline muted></video>
+      <div class="camera-guide-overlay" aria-hidden="true">
+        <div class="camera-guide-box">
+          <span class="camera-guide-label">Center your word inside the box</span>
+        </div>
+      </div>
+    </div>
+    <div class="camera-bottom-bar">
+      <div id="camera-zoom-pills" class="camera-zoom-pills" role="group" aria-label="Camera zoom">
+        <button class="camera-zoom-pill" type="button" data-zoom="1">1x</button>
+        <button class="camera-zoom-pill active" type="button" data-zoom="2">2x</button>
+        <button class="camera-zoom-pill" type="button" data-zoom="3">3x</button>
+      </div>
+      <button id="btn-camera-shutter" class="camera-shutter-btn" type="button" aria-label="Take Photo">
+        <span class="camera-shutter-inner"></span>
+      </button>
+      <button id="btn-camera-native-fallback" class="camera-native-link" type="button">
+        Use phone camera app
+      </button>
+    </div>
+  </div>
+
+  <script src="/static/mobile.js"></script>
+</body>
+</html>

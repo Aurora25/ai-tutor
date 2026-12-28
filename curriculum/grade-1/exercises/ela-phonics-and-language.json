@@ -1,0 +1,42 @@
+{
+  "grade_level": 1,
+  "file_id": "ela-phonics-and-language",
+  "exercises": [
+    {
+      "exercise_id": "g1-ela-ph-001",
+      "skill_id": "ela.phonics.short_vowels",
+      "difficulty": "easier",
+      "response_mode": "paper_photo",
+      "prompt_text": "Write the three words on paper and circle the word with the short 'o' sound: cat, pot, late",
+      "read_aloud_text": "Write the words cat, pot, and late on paper, then circle the word with the short o sound.",
+      "paper_layout_hint": "Write all three words spaced apart, then draw a circle around your answer.",
+      "expected_answer": {
+        "word": "pot",
+        "vowel_sound": "short_o"
+      },
+      "handwriting_focus": {
+        "target_characters": ["p", "o", "t"],
+        "watch_reversals": ["p"]
+      },
+      "remediation_id": "rem-letter-p"
+    },
+    {
+      "exercise_id": "g1-ela-lg-001",
+      "skill_id": "ela.conventions.capitalization_punctuation",
+      "difficulty": "standard",
+      "response_mode": "paper_photo",
+      "prompt_text": "Fix the capitalization and end punctuation on paper: max and i went to the park",
+      "read_aloud_text": "Write this sentence on paper with correct capital letters and a period at the end: max and i went to the park.",
+      "paper_layout_hint": "Capitalize Max and I, and put a period at the end.",
+      "expected_answer": {
+        "sentence": "Max and I went to the park.",
+        "checks": ["capital_M", "capital_I", "end_punctuation"]
+      },
+      "handwriting_focus": {
+        "target_characters": ["M", "I", "d", "p"],
+        "watch_reversals": ["d", "p"]
+      },
+      "remediation_id": "rem-letter-d"
+    }
+  ]
+}

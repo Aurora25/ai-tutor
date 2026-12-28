@@ -1,0 +1,28 @@
+{
+  "theme_id": "blank",
+  "name": "Clean White Space (Default)",
+  "tokens": {
+    "background_primary": "#FFFFFF",
+    "background_surface": "#F8FAFC",
+    "text_primary": "#0F172A",
+    "text_secondary": "#475569",
+    "accent_primary": "#2563EB",
+    "success_color": "#16A34A",
+    "warning_color": "#D97706",
+    "page_padding_px": 32,
+    "card_gap_px": 24,
+    "font_scale": "large_child_friendly"
+  },
+  "labels": {
+    "points_singular": "Point",
+    "points_plural": "Points",
+    "today_scoreboard_title": "Today's Progress",
+    "overall_scoreboard_title": "Overall Points",
+    "fast_track_button": "Too Easy — Try a Challenge!",
+    "break_prompt_title": "Quick Stretch Break"
+  },
+  "assets": {
+    "badge_set": "neutral_stars",
+    "sound_effects": "subtle_chimes"
+  }
+}

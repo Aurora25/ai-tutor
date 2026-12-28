@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LessonPlan",
+  "type": "object",
+  "required": ["grade_level", "plan_id", "title", "version", "session_defaults", "scoring_defaults", "exercise_sources", "skills"],
+  "properties": {
+    "grade_level": { "type": "integer", "minimum": 1 },
+    "plan_id": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "version": { "type": "string" },
+    "session_defaults": { "type": "object" },
+    "scoring_defaults": { "type": "object" },
+    "exercise_sources": { "type": "array", "items": { "type": "string" } },
+    "remediation_sources": { "type": "array", "items": { "type": "string" } },
+    "assessment_sources": { "type": "array", "items": { "type": "string" } },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["skill_id", "title", "subject", "prerequisites"],
+        "properties": {
+          "skill_id": { "type": "string" },
+          "title": { "type": "string" },
+          "subject": { "type": "string" },
+          "prerequisites": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

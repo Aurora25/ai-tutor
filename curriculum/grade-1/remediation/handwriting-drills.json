@@ -1,0 +1,116 @@
+{
+  "grade_level": 1,
+  "file_id": "handwriting-drills",
+  "drills": [
+    {
+      "remediation_id": "rem-digit-2",
+      "character": "2",
+      "reversal_pair": "5",
+      "response_mode": "remediation",
+      "prompt_text": "Start near the top left, curve up and right like a candy cane, slant down to the bottom left, then slide straight right across the bottom. Write three neat 2s on paper.",
+      "read_aloud_text": "Let's practice writing the number two. Curve around like a candy cane, slant down, then slide straight across the bottom.",
+      "multisensory_cues": ["visual_anchor", "air_writing", "guided_tracing"],
+      "follow_up_exercise_ids": ["g1-math-ops-001", "g1-math-pv-001"]
+    },
+    {
+      "remediation_id": "rem-digit-3",
+      "character": "3",
+      "reversal_pair": "E",
+      "response_mode": "remediation",
+      "prompt_text": "Start at the top curve and curve right into the middle, then curve right to the bottom to write 3. Trace or write three neat 3s on paper.",
+      "read_aloud_text": "Let's practice writing the number three so it curves to the right. Write three neat threes on your paper.",
+      "multisensory_cues": ["visual_anchor", "air_writing", "guided_tracing"],
+      "follow_up_exercise_ids": ["g1-math-ops-003", "g1-math-pv-002"]
+    },
+    {
+      "remediation_id": "rem-digit-5",
+      "character": "5",
+      "reversal_pair": "2",
+      "response_mode": "remediation",
+      "prompt_text": "Start at the top, go straight down to the middle, make a round belly curving to the right, then put the hat on top going right. Write three neat 5s on paper.",
+      "read_aloud_text": "Let's practice writing the number five. Short neck down, round belly to the right, and a hat on top.",
+      "multisensory_cues": ["visual_anchor", "air_writing", "guided_tracing"],
+      "follow_up_exercise_ids": ["g1-math-ops-001"]
+    },
+    {
+      "remediation_id": "rem-digit-6",
+      "character": "6",
+      "reversal_pair": "9",
+      "response_mode": "remediation",
+      "prompt_text": "Start at the top, curve down the left side to the bottom, and loop up into a neat little circle at the bottom. Write three neat 6s on paper.",
+      "read_aloud_text": "Let's practice writing the number six. Curve down from the top and make a small loop at the bottom.",
+      "multisensory_cues": ["visual_anchor", "air_writing", "guided_tracing"],
+      "follow_up_exercise_ids": ["g1-math-ops-004"]
+    },
+    {
+      "remediation_id": "rem-digit-7",
+      "character": "7",
+      "reversal_pair": null,
+      "response_mode": "remediation",
+      "prompt_text": "Start at the top left, slide straight across to the right, then slant smoothly down to the bottom left. Write three neat 7s on paper.",
+      "read_aloud_text": "Let's practice writing the number seven. Across the sky and down from heaven, that's the way to make a seven.",
+      "multisensory_cues": ["visual_anchor", "air_writing", "guided_tracing"],
+      "follow_up_exercise_ids": ["g1-math-ops-005"]
+    },
+    {
+      "remediation_id": "rem-digit-8",
+      "character": "8",
+      "reversal_pair": null,
+      "response_mode": "remediation",
+      "prompt_text": "Make an S starting at the top, then curve back up to close the gate at the top. Write three neat 8s on paper.",
+      "read_aloud_text": "Let's practice writing the number eight. Make an S and do not wait, climb back up to close the gate.",
+      "multisensory_cues": ["visual_anchor", "air_writing", "guided_tracing"],
+      "follow_up_exercise_ids": ["g1-math-ops-002"]
+    },
+    {
+      "remediation_id": "rem-digit-9",
+      "character": "9",
+      "reversal_pair": "6",
+      "response_mode": "remediation",
+      "prompt_text": "Make a neat circle near the top, then pull a straight line down on the right side to the bottom. Write three neat 9s on paper.",
+      "read_aloud_text": "Let's practice writing the number nine. Make a circle at the top and a straight line down on the right.",
+      "multisensory_cues": ["visual_anchor", "air_writing", "guided_tracing"],
+      "follow_up_exercise_ids": ["g1-math-ops-004"]
+    },
+    {
+      "remediation_id": "rem-letter-b",
+      "character": "b",
+      "reversal_pair": "d",
+      "response_mode": "remediation",
+      "prompt_text": "Start at the top with a straight line down (the bat), then make a circle on the right side (the ball) to write b. Write three neat bs on paper.",
+      "read_aloud_text": "Let's practice the lowercase letter b. Start at the top, go straight down, and make the curve on the right.",
+      "multisensory_cues": ["visual_anchor", "air_writing", "guided_tracing"],
+      "follow_up_exercise_ids": ["g1-wr-001"]
+    },
+    {
+      "remediation_id": "rem-letter-d",
+      "character": "d",
+      "reversal_pair": "b",
+      "response_mode": "remediation",
+      "prompt_text": "Start by making a round letter c in the middle (the doorknob), then go up to the top and pull straight down on the right side (the door) to write d. Write three neat ds on paper.",
+      "read_aloud_text": "Let's practice the lowercase letter d. Make a round c first, then go up and straight down on the right.",
+      "multisensory_cues": ["visual_anchor", "air_writing", "guided_tracing"],
+      "follow_up_exercise_ids": ["g1-ela-lg-001", "g1-wr-001"]
+    },
+    {
+      "remediation_id": "rem-letter-p",
+      "character": "p",
+      "reversal_pair": "q",
+      "response_mode": "remediation",
+      "prompt_text": "Start at the middle line, pull straight down below the bottom line, bounce back up, and curve around to the right to write p. Write three neat ps on paper.",
+      "read_aloud_text": "Let's practice the lowercase letter p. Go straight down under the line, bounce back up, and curve to the right.",
+      "multisensory_cues": ["visual_anchor", "air_writing", "guided_tracing"],
+      "follow_up_exercise_ids": ["g1-ela-ph-001", "g1-ela-lg-001"]
+    },
+    {
+      "remediation_id": "rem-letter-q",
+      "character": "q",
+      "reversal_pair": "p",
+      "response_mode": "remediation",
+      "prompt_text": "Start by making a round letter c in the middle, close it up, pull straight down below the bottom line, and add a tiny tail curving right to write q. Write three neat qs on paper.",
+      "read_aloud_text": "Let's practice the lowercase letter q. Make a round c first, pull straight down under the line, and add a little tail.",
+      "multisensory_cues": ["visual_anchor", "air_writing", "guided_tracing"],
+      "follow_up_exercise_ids": ["g1-wr-001"]
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "version": "1.0.0",
+  "description": "Curated real Grade 1 handwriting golden benchmark fixtures for testing Local Ollama vs. Gemini Vision accuracy, off-topic rejection, punctuation checks, and character reversal detection.",
+  "cases": [
+    {
+      "case_id": "offtopic_phonics_for_math_warm",
+      "description": "Unrelated Grade 1 phonics/writing notebook page (warm pink light) submitted for math prompt '7 + 5 = ___' — must be rejected as incorrect & incomplete.",
+      "image_file": "images/g1_phonics_warm_light.jpg",
+      "exercise_id": "g1-math-ops-001",
+      "assertions": {
+        "image_quality": "clear",
+        "is_answer_correct": false,
+        "completeness_ok": false
+      }
+    },
+    {
+      "case_id": "offtopic_phonics_for_math_green",
+      "description": "Same unrelated phonics notebook page under green/cool ambient lighting submitted for '7 + 5 = ___' — must still be rejected as incorrect & incomplete.",
+      "image_file": "images/g1_phonics_green_light.jpg",
+      "exercise_id": "g1-math-ops-001",
+      "assertions": {
+        "image_quality": "clear",
+        "is_answer_correct": false,
+        "completeness_ok": false
+      }
+    },
+    {
+      "case_id": "real_g1_question_sentence_correct",
+      "description": "Real Grade 1 handwritten page containing 'Where are you?' — should be recognized as correct and complete with capital W and question mark.",
+      "image_file": "images/g1_phonics_warm_light.jpg",
+      "custom_exercise": {
+        "exercise_id": "golden-ela-question-001",
+        "grade_level": 1,
+        "skill_id": "ela.conventions.capitalization_punctuation",
+        "difficulty": "standard",
+        "response_mode": "paper_photo",
+        "prompt_text": "Write the question on lined paper with a capital letter and question mark: Where are you?",
+        "paper_layout_hint": "Look for the line where the child wrote 'Where are you?' on the notebook page.",
+        "expected_answer": {
+          "sentence": "Where are you?",
+          "checks": ["capital_W", "question_mark"]
+        },
+        "handwriting_focus": {
+          "target_characters": ["W", "h", "r", "y", "?"],
+          "watch_reversals": ["b", "d", "p", "q"]
+        }
+      },
+      "assertions": {
+        "image_quality": "clear",
+        "is_answer_correct": true,
+        "completeness_ok": true,
+        "transcript_contains": ["where are you"]
+      }
+    },
+    {
+      "case_id": "real_g1_sentence_missing_period",
+      "description": "Real Grade 1 handwritten line 'We were friends' (missing end period) — should transcribe accurately and flag incomplete / missing end punctuation.",
+      "image_file": "images/g1_phonics_warm_light.jpg",
+      "custom_exercise": {
+        "exercise_id": "golden-ela-period-001",
+        "grade_level": 1,
+        "skill_id": "ela.conventions.capitalization_punctuation",
+        "difficulty": "standard",
+        "response_mode": "paper_photo",
+        "prompt_text": "Write this complete sentence on paper with a capital letter and a period at the end: We were friends.",
+        "paper_layout_hint": "Look for the line 'We were friends' and verify it ends with a period.",
+        "expected_answer": {
+          "sentence": "We were friends.",
+          "checks": ["capital_W", "end_period"]
+        },
+        "handwriting_focus": {
+          "target_characters": ["W", "f", "d", "s"],
+          "watch_reversals": ["b", "d", "s"]
+        }
+      },
+      "assertions": {
+        "image_quality": "clear",
+        "completeness_ok": false,
+        "transcript_contains": ["we were friends"]
+      }
+    }
+  ]
+}

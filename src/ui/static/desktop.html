@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>First Grade AI Tutor — QR Capture &amp; Handwriting Recognizer</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="page-shell">
+    <header class="top-bar">
+      <div>
+        <h1 class="brand-title">AI Tutor — Handwriting Recognizer &amp; QR Capture</h1>
+        <p class="brand-subtitle">Standalone Phase 1 workbench: pair phone via QR, photograph paper work, evaluate with Gemini Vision, and persist in SQLite.</p>
+      </div>
+      <div class="pill-row">
+        <a href="/spelling" class="btn btn-primary" style="padding:6px 14px; font-size:0.86rem; text-decoration:none;">Spelling Game &rarr;</a>
+        <span id="pill-theme" class="pill">Theme: blank</span>
+        <span id="pill-vision" class="pill info">Gemini: Checking...</span>
+        <span id="pill-grade" class="pill">Grade 1</span>
+      </div>
+    </header>
+
+    <main class="grid-2">
+      <!-- LEFT COLUMN: Exercise + QR Pairing + Direct Upload -->
+      <section class="stack">
+        <div class="card stack-sm">
+          <div class="row-between">
+            <h2 class="section-label" style="margin:0;">1. Select Paper Exercise</h2>
+            <label class="row" style="font-size:0.88rem; cursor:pointer;">
+              <input type="checkbox" id="toggle-custom-mode" />
+              <span>Custom Prompt</span>
+            </label>
+          </div>
+
+          <div id="curriculum-picker">
+            <label class="field-label" for="exercise-select">Grade 1 Curriculum Prompt</label>
+            <select id="exercise-select"></select>
+          </div>
+
+          <div id="custom-picker" class="stack-sm hidden">
+            <div>
+              <label class="field-label" for="custom-prompt">Prompt on Paper</label>
+              <input id="custom-prompt" type="text" placeholder="e.g. Write on paper and solve: 8 + ___ = 11" />
+            </div>
+            <div>
+              <label class="field-label" for="custom-answer">Expected Answer / Rubric</label>
+              <input id="custom-answer" type="text" placeholder="e.g. 3 (full equation 8 + 3 = 11)" />
+            </div>
+            <div>
+              <label class="field-label" for="custom-reversals">Watch Reversals (comma-separated)</label>
+              <input id="custom-reversals" type="text" placeholder="e.g. 3, b, d, 2, 5" value="3, b, d" />
+            </div>
+            <button id="btn-create-custom" class="btn-primary" type="button">Apply Custom Prompt &amp; Generate QR</button>
+          </div>
+
+          <div class="card-white">
+            <div class="row-between">
+              <span id="ex-skill-badge" class="pill info">Skill</span>
+              <button id="btn-read-aloud" class="btn-secondary" type="button" style="padding:6px 12px; font-size:0.85rem;">Read Aloud</button>
+            </div>
+            <div id="ex-prompt-text" class="prompt-display">Loading exercise...</div>
+            <p id="ex-layout-hint" class="hint-text"></p>
+            <div id="ex-watch-row" class="pill-row" style="margin-top:12px;"></div>
+          </div>
+        </div>
+
+        <div class="card stack-sm">
+          <div class="row-between">
+            <h2 class="section-label" style="margin:0;">2. Phone QR Capture Bridge</h2>
+            <span id="qr-countdown" class="pill">Expires in --:--</span>
+          </div>
+
+          <div id="session-status-banner" class="status-banner status-waiting">
+            <span id="session-status-text">Initializing QR session...</span>
+            <span id="sse-indicator" style="font-size:0.8rem; opacity:0.85;">SSE: connecting</span>
+          </div>
+
+          <div class="qr-panel">
+            <div id="qr-svg-container" class="qr-box" aria-label="QR Code for mobile phone upload">
+              <span>Generating QR...</span>
+            </div>
+            <div class="stack-sm">
+              <div>
+                <label class="field-label" for="base-url-select">Phone Network URL (same Wi-Fi)</label>
+                <div class="row">
+                  <input id="base-url-input" type="text" style="flex:1; min-width:170px;" />
+                  <button id="btn-regenerate-qr" class="btn-secondary" type="button">Refresh QR</button>
+                </div>
+              </div>
+              <div class="row">
+                <a id="open-mobile-link" class="btn btn-primary" href="#" target="_blank" rel="noopener">Open Mobile Page</a>
+                <button id="btn-copy-link" class="btn-secondary" type="button">Copy Link</button>
+              </div>
+              <p class="hint-text" style="font-size:0.84rem;">
+                Scan this QR code with your phone camera, take a photo of the handwritten paper, and the result will stream live here.
+              </p>
+            </div>
+          </div>
+
+          <div class="card-white stack-sm">
+            <div class="row-between">
+              <strong style="font-size:0.92rem;">Evaluator Mode &amp; Local Upload Test</strong>
+              <div class="row">
+                <select id="vision-mode-select" style="width:auto; padding:6px 10px; font-size:0.88rem;">
+                  <option value="gemini">Gemini Vision API</option>
+                  <option value="mock">Mock Test Mode</option>
+                  <option value="local_ollama">Local Ollama (Optional)</option>
+                </select>
+                <select id="gemini-model-select" style="width:auto; padding:6px 10px; font-size:0.88rem;">
+                  <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Fastest &amp; Cheapest)</option>
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+                  <option value="gemini-4-hydrogen">gemini-4-hydrogen (Highest Accuracy)</option>
+                </select>
+                <select id="ollama-model-select" style="width:auto; padding:6px 10px; font-size:0.88rem;" class="hidden"></select>
+                <select id="mock-scenario-select" style="width:auto; padding:6px 10px; font-size:0.88rem;" class="hidden">
+                  <option value="auto">Scenario: Auto</option>
+                  <option value="perfect">Perfect (100%)</option>
+                  <option value="reversal_3">Reversed Digit 3</option>
+                  <option value="reversal_b">Reversed Letter b/d</option>
+                  <option value="missing_elements">Missing Elements</option>
+                  <option value="incorrect">Wrong Answer</option>
+                  <option value="blurry">Blurry (Re-scan)</option>
+                </select>
+              </div>
+            </div>
+            <div class="row">
+              <label class="btn btn-secondary" for="desktop-file-input" style="flex:1;">
+                Upload Photo from Computer (Test Without Phone)
+              </label>
+              <input id="desktop-file-input" type="file" accept="image/*" class="sr-only-input" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Handwriting Evaluation Output -->
+      <section class="stack">
+        <div class="card stack-sm">
+          <div class="row-between">
+            <h2 class="section-label" style="margin:0;">3. AI Handwriting Evaluation</h2>
+            <div class="row">
+              <button id="btn-request-rescan" class="btn-warning hidden" type="button" style="padding:6px 12px; font-size:0.85rem;">Request Re-Scan</button>
+              <button id="btn-reevaluate" class="btn-secondary hidden" type="button" style="padding:6px 12px; font-size:0.85rem;">Re-Evaluate Photo</button>
+            </div>
+          </div>
+
+          <div id="eval-empty-state" class="card-white" style="text-align:center; padding:48px 24px;">
+            <p style="font-size:1.15rem; font-weight:600; margin:0 0 8px;">Waiting for handwritten paper photo</p>
+            <p class="hint-text">Scan the QR code on the left with your phone — or upload a test photo from your computer — to see correctness, completeness, reversal checks, and remediation drills.</p>
+          </div>
+
+          <div id="eval-result-panel" class="stack-sm hidden">
+            <div id="eval-feedback-hero" class="feedback-hero"></div>
+
+            <div class="metric-grid">
+              <div class="metric-card">
+                <div class="metric-label">Answer</div>
+                <div id="metric-correct" class="metric-value">--</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Completeness</div>
+                <div id="metric-complete" class="metric-value">--</div>
+              </div>
+              <div class="metric-card">
+                <div class="metric-label">Neatness</div>
+                <div id="metric-neatness" class="metric-value">--</div>
+              </div>
+            </div>
+
+            <div class="card-white stack-sm">
+              <div class="row-between">
+                <span class="section-label" style="margin:0;">Captured Photo &amp; Transcription</span>
+                <span id="eval-model-pill" class="pill">Model</span>
+              </div>
+              <img id="eval-photo" class="photo-preview" alt="Captured handwritten work" />
+              <div>
+                <div class="metric-label">Transcribed Work</div>
+                <div id="eval-transcription" style="font-size:1.05rem; font-weight:600; margin-top:4px;"></div>
+              </div>
+              <div id="eval-missing-wrap" class="hidden">
+                <div class="metric-label">Missing Elements</div>
+                <div id="eval-missing-list" class="pill-row" style="margin-top:6px;"></div>
+              </div>
+              <div id="eval-reversals-wrap" class="hidden">
+                <div class="metric-label">Detected Character Reversals</div>
+                <div id="eval-reversals-list" class="stack-sm" style="margin-top:6px;"></div>
+              </div>
+              <div>
+                <div class="metric-label">Parent Diagnostic Notes</div>
+                <p id="eval-parent-notes" class="hint-text" style="margin-top:4px;"></p>
+              </div>
+            </div>
+
+            <div id="eval-drill-card" class="drill-card hidden">
+              <div class="row" style="align-items:flex-start;">
+                <div id="drill-char-badge" class="drill-char">3</div>
+                <div style="flex:1;">
+                  <div class="row-between">
+                    <span class="section-label" style="color:#92400E; margin:0;">Queued Handwriting Remediation Drill</span>
+                    <button id="btn-drill-read-aloud" class="btn-secondary" type="button" style="padding:4px 10px; font-size:0.82rem;">Read Cue</button>
+                  </div>
+                  <p id="drill-prompt-text" style="margin:6px 0 8px; font-weight:600; color:#78350F;"></p>
+                  <div id="drill-cues-row" class="pill-row"></div>
+                </div>
+              </div>
+            </div>
+
+            <details>
+              <summary style="cursor:pointer; font-weight:600; color:var(--text-secondary); font-size:0.9rem;">Inspect Raw Vision Grading Contract JSON</summary>
+              <pre id="eval-raw-json" class="mono-box" style="margin-top:10px;"></pre>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="card" style="margin-top: var(--card-gap);">
+      <div class="row-between" style="margin-bottom:14px;">
+        <h2 class="section-label" style="margin:0;">Recent Evaluations (Saved in Local SQLite)</h2>
+        <button id="btn-refresh-history" class="btn-secondary" type="button" style="padding:6px 12px; font-size:0.85rem;">Refresh</button>
+      </div>
+      <div id="history-list" class="history-list">
+        <p class="hint-text">No submissions yet.</p>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/desktop.js"></script>
+</body>
+</html>

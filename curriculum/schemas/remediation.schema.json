@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RemediationDrills",
+  "type": "object",
+  "required": ["grade_level", "file_id", "drills"],
+  "properties": {
+    "grade_level": { "type": "integer", "minimum": 1 },
+    "file_id": { "type": "string", "minLength": 1 },
+    "drills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["remediation_id", "character", "response_mode", "prompt_text", "multisensory_cues"],
+        "properties": {
+          "remediation_id": { "type": "string" },
+          "character": { "type": "string" },
+          "reversal_pair": { "type": ["string", "null"] },
+          "response_mode": { "type": "string", "const": "remediation" },
+          "prompt_text": { "type": "string" },
+          "read_aloud_text": { "type": "string" },
+          "multisensory_cues": { "type": "array", "items": { "type": "string" } },
+          "follow_up_exercise_ids": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

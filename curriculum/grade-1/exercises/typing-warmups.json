@@ -1,0 +1,24 @@
+{
+  "grade_level": 1,
+  "file_id": "typing-warmups",
+  "exercises": [
+    {
+      "exercise_id": "g1-ty-001",
+      "skill_id": "typing.home_row.anchor_keys",
+      "difficulty": "easier",
+      "response_mode": "typing_warmup",
+      "prompt_text": "Put your left fingers on A S D F and right fingers on J K L ; (feel the bumps on F and J). Type: f j d k",
+      "target_sequence": "f j d k",
+      "habits_to_remind": ["eyes_on_screen", "return_to_home_row", "accuracy_over_speed"]
+    },
+    {
+      "exercise_id": "g1-ty-002",
+      "skill_id": "typing.home_row.full_row",
+      "difficulty": "standard",
+      "response_mode": "typing_warmup",
+      "prompt_text": "Keep your fingers anchored on home row and type: a s d f j k l ;",
+      "target_sequence": "a s d f j k l ;",
+      "habits_to_remind": ["eyes_on_screen", "return_to_home_row", "accuracy_over_speed"]
+    }
+  ]
+}

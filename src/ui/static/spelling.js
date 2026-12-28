@@ -26,6 +26,8 @@
   const PARENT_PIN_STORAGE_KEY = "ai_tutor_parent_pin";
   const DEVICE_MODALITIES_STORAGE_KEY = "ai_tutor_device_modalities_v2";
   const SEEN_UNIT_BRIEFINGS_STORAGE_KEY = "ai_tutor_seen_unit_briefings";
+  const BYOK_GEMINI_KEY_STORAGE_KEY = "ai_tutor_byok_gemini_key";
+  const HOME_BACKUP_URL_STORAGE_KEY = "ai_tutor_home_backup_url";
 
   const state = {
     gradeLevel: 1,
@@ -54,6 +56,8 @@
     autoSpeakTimer: null,
     mnemonicSpeechToken: 0,
     sessionTokensEarned: 0,
+    sessionLevelUps: 0,
+    editingUnitObj: null,
     cooldownTimer: null,
     celebrationOnClose: null,
     parentGateCallback: null,
@@ -132,12 +136,38 @@
 
   const el = (id) => document.getElementById(id);
 
+  function isStandaloneMode() {
+    return Boolean(window.SPELLING_STANDALONE && window.LocalApiAdapter);
+  }
+
+  function getByokGeminiKey() {
+    try {
+      return (window.localStorage.getItem(BYOK_GEMINI_KEY_STORAGE_KEY) || "").trim();
+    } catch {
+      return "";
+    }
+  }
+
+  function isStandaloneNoKeyFallback() {
+    return isStandaloneMode() && !getByokGeminiKey() && selectedVisionMode() !== "mock";
+  }
+
+  function updateByokWelcomeBanner() {
+    const banner = el("home-byok-banner");
+    if (!banner) return;
+    banner.classList.toggle("hidden", !(isStandaloneMode() && !getByokGeminiKey()));
+  }
+
   function spellingFetch(url, options = {}) {
     const headers = Object.assign(
       { "X-Profile-Id": state.activeProfileId || "niklas" },
       options.headers || {}
     );
-    return fetch(url, Object.assign({}, options, { headers }));
+    const merged = Object.assign({}, options, { headers });
+    if (isStandaloneMode()) {
+      return window.LocalApiAdapter.handleFetch(url, merged);
+    }
+    return fetch(url, merged);
   }
 
   // ============================================================
@@ -226,6 +256,19 @@
     if (pinSetting) {
       pinSetting.value = getSavedParentPin();
     }
+    const geminiKeyInp = el("settings-gemini-key");
+    if (geminiKeyInp) {
+      geminiKeyInp.value = getByokGeminiKey();
+    }
+    const backupUrlInp = el("settings-backup-url");
+    if (backupUrlInp) {
+      try {
+        backupUrlInp.value = window.localStorage.getItem(HOME_BACKUP_URL_STORAGE_KEY) || "";
+      } catch {
+        backupUrlInp.value = "";
+      }
+    }
+    updateByokWelcomeBanner();
 
     try {
       const raw = window.localStorage.getItem(DEVICE_MODALITIES_STORAGE_KEY);
@@ -722,15 +765,17 @@
 
   function applyPolicyToToggle(policy, typingBtnId, badgeId, voiceBtnId = null) {
     const mods = getEnabledModalities();
-    const override = isTypingOverrideEnabled() || state.geminiRateLimited || !mods.paper;
+    const noKeyFallback = isStandaloneNoKeyFallback();
+    const override = isTypingOverrideEnabled() || state.geminiRateLimited || !mods.paper || noKeyFallback;
     const typingBtn = el(typingBtnId);
     const voiceBtn = voiceBtnId ? el(voiceBtnId) : null;
     const badge = el(badgeId);
     const typingAllowed =
-      mods.typing &&
+      (mods.typing || noKeyFallback) &&
       (override || Boolean(policy && (policy.typing_allowed || policy.voice_allowed)));
     const voiceAllowed =
       mods.voice &&
+      !noKeyFallback &&
       (override ||
         (policy && typeof policy.voice_allowed === "boolean"
           ? policy.voice_allowed
@@ -774,7 +819,9 @@
     }
 
     let rec = override ? null : (policy && policy.recommended_mode) || "paper_photo";
-    if (!mods.paper) {
+    if (noKeyFallback) {
+      rec = "typing";
+    } else if (!mods.paper) {
       rec = mods.voice ? "voice_spelling" : "typing";
     } else if (rec === "voice_spelling" && !mods.voice) {
       rec = mods.typing ? "typing" : "paper_photo";
@@ -1635,14 +1682,52 @@
     return state.activeView === "practice" || state.activeView === "teach";
   }
 
+  function updateModeEmblem(emblemId, mode) {
+    const node = el(emblemId);
+    if (!node) return;
+    if (mode === "voice_spelling") {
+      node.className = "mode-emblem emblem-voice";
+      node.textContent = "🎤 Spell Aloud";
+    } else if (mode === "typing") {
+      node.className = "mode-emblem emblem-typing";
+      node.textContent = "⌨️ Type";
+    } else {
+      node.className = "mode-emblem emblem-paper";
+      node.textContent = "✏️ Write";
+    }
+  }
+
+  function syncModeToggleGroupVisibility() {
+    const showToggles = isTypingOverrideEnabled() || getEnabledModalities().typing;
+    ["warmup-mode-toggle-group", "teach-copy-mode-toggle-group", "teach-recall-mode-toggle-group"].forEach((id) => {
+      const grp = el(id);
+      if (grp) grp.classList.toggle("hidden", !showToggles);
+    });
+  }
+
   function renderHudTreasure() {
+    const hud = el("game-hud");
+    const profileAnchor = el("hud-profile-anchor");
+    const tierCounts = el("hud-tier-counts");
+    const lvlUpPill = el("hud-session-levelups");
     const btn = el("hud-treasure");
     const chestIcon = el("hud-treasure-chest-icon");
     const coinIcon = el("hud-session-coin-icon");
     const countEl = el("header-tokens-count");
+    const inSession = isInActiveSession();
+
+    if (hud) hud.classList.toggle("in-active-session", inSession);
+    if (profileAnchor) profileAnchor.classList.toggle("hidden", inSession);
+    if (tierCounts) tierCounts.classList.toggle("hidden", inSession);
+    if (lvlUpPill) {
+      const showLvls = inSession && state.sessionLevelUps > 0;
+      lvlUpPill.classList.toggle("hidden", !showLvls);
+      if (showLvls) lvlUpPill.textContent = `⬆️ 🌱×${state.sessionLevelUps}`;
+    }
+
     if (!btn || !countEl) return;
 
-    if (isInActiveSession()) {
+    if (inSession) {
       btn.disabled = true;
       btn.classList.add("session-only");
       btn.title = "Coins earned this session";
@@ -1981,9 +2066,14 @@
           ${samples ? `<div class="guide-unit-samples">Words: ${escHtml(samples)}</div>` : ""}
           <div class="guide-unit-footer">
             <div class="unit-icon-progress">${iconBits.map((b) => `<span>${escHtml(b)}</span>`).join("")}</div>
-            <button class="btn btn-go btn-compact guide-practice-unit-btn" type="button">🎯 Practice Unit</button>
+            <div class="row" style="gap:6px;">
+              <button class="btn btn-secondary btn-compact guide-edit-unit-btn" type="button">✏️ Edit Words</button>
+              <button class="btn btn-go btn-compact guide-practice-unit-btn" type="button">🎯 Practice Unit</button>
+            </div>
           </div>
         `;
+        const editBtn = card.querySelector(".guide-edit-unit-btn");
+        if (editBtn) editBtn.addEventListener("click", () => openUnitEditorModal(u));
         const btn = card.querySelector(".guide-practice-unit-btn");
         if (btn) btn.addEventListener("click", () => startTargetUnitPractice(u));
         list.appendChild(card);
@@ -2043,6 +2133,7 @@
 
   async function startTargetUnitPractice(unitObj) {
     state.sessionTokensEarned = 0;
+    state.sessionLevelUps = 0;
     showView("practice");
     clearBeatTimers();
     closePaperSession("warmup");
@@ -2552,6 +2643,20 @@
   async function startPaperSession(scope, wordObj, context, onEvaluated) {
     closePaperSession(scope);
     const bag = getPaperBag(scope);
+    const qrStatusEl = el(`${scope}-qr-status`);
+
+    if (isStandaloneMode()) {
+      bag.paperSession = {
+        standalone: true,
+        word_id: wordObj.word_id,
+        word: wordObj.word,
+        context,
+      };
+      if (qrStatusEl) qrStatusEl.classList.add("hidden");
+      return;
+    }
+
+    if (qrStatusEl) qrStatusEl.classList.remove("hidden");
     const baseUrlInput = el("warmup-base-url");
     const baseUrl = (baseUrlInput && baseUrlInput.value.trim()) || state.baseUrls[0] || window.location.origin;
 
@@ -2629,43 +2734,72 @@
     if (!bag.paperSession) return;
 
     const spinnerEl = el(`${scope}-camera-spinner`);
+    const qrStatusEl = el(`${scope}-qr-status`);
     if (spinnerEl) spinnerEl.classList.remove("hidden");
+    // Avoid duplicate "Checking your writing... Live" banner when using direct photo button
+    if (qrStatusEl) qrStatusEl.classList.add("hidden");
 
     const mode = selectedVisionMode();
     const modelOverride = selectedVisionModel();
-    setQrBanner(scope, "evaluating", "Checking your handwriting...");
-
-    const form = new FormData();
-    form.append("photo", file);
-    form.append("mode", mode);
-    if (modelOverride) form.append("model", modelOverride);
-    if (mode === "mock") {
-      form.append("mock_scenario", el("mock-scenario-select").value || "auto");
-    }
-
-    const uploadUrl = bag.paperSession.token
-      ? `/api/mobile/upload/${encodeURIComponent(bag.paperSession.token)}`
-      : `/api/qr-sessions/${encodeURIComponent(bag.paperSession.session_id)}/upload`;
+    const mockScenario = (el("mock-scenario-select") && el("mock-scenario-select").value) || "auto";
 
     try {
-      const resp = await fetch(uploadUrl, { method: "POST", body: form });
-      const data = await resp.json();
-      if (resp.status === 429 || data.code === "gemini_rate_limited" || data.fallback_to_typing) {
+      let data = null;
+      let respOk = true;
+      let respStatus = 200;
+
+      if (isStandaloneMode() && typeof window.LocalApiAdapter.gradePaperPhotoDirectly === "function") {
+        data = await window.LocalApiAdapter.gradePaperPhotoDirectly({
+          wordId: bag.paperSession.word_id,
+          context: bag.paperSession.context || "practice",
+          imageBlob: file,
+          mode,
+          model: modelOverride,
+          mockScenario,
+          profileId: state.activeProfileId || "niklas",
+        });
+        if (data && data.rateLimited) {
+          respStatus = 429;
+          respOk = false;
+        } else if (data && data.error) {
+          respOk = false;
+        }
+      } else {
+        const form = new FormData();
+        form.append("photo", file);
+        form.append("mode", mode);
+        if (modelOverride) form.append("model", modelOverride);
+        if (mode === "mock") {
+          form.append("mock_scenario", mockScenario);
+        }
+
+        const uploadUrl = bag.paperSession.token
+          ? `/api/mobile/upload/${encodeURIComponent(bag.paperSession.token)}`
+          : `/api/qr-sessions/${encodeURIComponent(bag.paperSession.session_id)}/upload`;
+
+        const resp = await fetch(uploadUrl, { method: "POST", body: form });
+        respStatus = resp.status;
+        respOk = resp.ok;
+        data = await resp.json();
+      }
+
+      if (respStatus === 429 || (data && (data.code === "gemini_rate_limited" || data.code === "gemini_key_missing" || data.fallback_to_typing))) {
         triggerGeminiRateLimitFallback(scope);
         return;
       }
-      if (!resp.ok) {
-        setQrBanner(scope, "rescan_needed", data.error || "Upload failed.");
+      if (!respOk) {
+        if (qrStatusEl) qrStatusEl.classList.remove("hidden");
+        setQrBanner(scope, "rescan_needed", (data && data.error) || "Upload failed.");
         return;
       }
 
-      const sub = data.submission || null;
-      const spellingResult = data.spelling_result || (sub && sub.spelling_result) || null;
+      const sub = (data && data.submission) || null;
+      const spellingResult = (data && data.spelling_result) || (sub && sub.spelling_result) || null;
       if (sub && sub.evaluation && sub.evaluation.image_quality && sub.evaluation.image_quality !== "clear") {
+        if (qrStatusEl) qrStatusEl.classList.remove("hidden");
         setQrBanner(scope, "rescan_needed", sub.evaluation.encouraging_feedback || "Photo was blurry — try again.");
         return;
       }
-      setQrBanner(scope, "completed", "Checked!");
       onEvaluated(spellingResult, sub);
     } finally {
       if (spinnerEl) spinnerEl.classList.add("hidden");
@@ -2673,6 +2807,16 @@
   }
 
   function initResponsiveQrDetails() {
+    if (isStandaloneMode()) {
+      document.querySelectorAll(".qr-secondary-details").forEach((det) => {
+        det.classList.add("hidden");
+      });
+      ["warmup-qr-status", "teach-copy-qr-status", "teach-qr-status"].forEach((id) => {
+        const node = el(id);
+        if (node) node.classList.add("hidden");
+      });
+      return;
+    }
     if (typeof window.matchMedia !== "function") return;
     const isTouchOrTablet = window.matchMedia("(pointer: coarse), (max-width: 900px)").matches;
     document.querySelectorAll(".qr-secondary-details").forEach((det) => {
@@ -2798,6 +2942,8 @@
 
   function syncWarmupInputModeUI() {
     const mode = state.warmup.inputMode;
+    updateModeEmblem("warmup-mode-emblem", mode);
+    syncModeToggleGroupVisibility();
     el("warmup-mode-typing").classList.toggle("active", mode === "typing");
     el("warmup-mode-paper").classList.toggle("active", mode === "paper_photo");
     el("mode-btn-voice").classList.toggle("active", mode === "voice_spelling");
@@ -2811,6 +2957,7 @@
 
   async function startPractice(forceIgnoreCooldown = false) {
     state.sessionTokensEarned = 0;
+    state.sessionLevelUps = 0;
     showView("practice");
     clearBeatTimers();
     closePaperSession("warmup");
@@ -2874,9 +3021,12 @@
     state.warmup.tokensEarned += tokensAwarded;
     if (tokensAwarded > 0) {
       state.sessionTokensEarned += tokensAwarded;
-      renderHudTreasure();
     }
-    if (progression.leveled_up) state.warmup.levelUps += 1;
+    if (progression.leveled_up) {
+      state.warmup.levelUps += 1;
+      state.sessionLevelUps += 1;
+    }
+    renderHudTreasure();
 
     const prevRec = state.warmup.results[state.warmup.index];
     state.warmup.results[state.warmup.index] = {
@@ -3160,6 +3310,7 @@
 
   async function startTeachLesson() {
     state.sessionTokensEarned = 0;
+    state.sessionLevelUps = 0;
     showView("teach");
     state.teach.lessonMode = true;
     el("teach-lesson-complete").classList.add("hidden");
@@ -3443,6 +3594,8 @@
 
   function syncTeachCopyModeUI() {
     const mode = state.teach.step2Mode || "voice_spelling";
+    updateModeEmblem("teach-copy-mode-emblem", mode);
+    syncModeToggleGroupVisibility();
     el("teach-copy-mode-voice").classList.toggle("active", mode === "voice_spelling");
     el("teach-copy-mode-typing").classList.toggle("active", mode === "typing");
     el("teach-copy-mode-paper").classList.toggle("active", mode === "paper_photo");
@@ -3491,6 +3644,8 @@
 
   function syncTeachRecallModeUI() {
     const mode = state.teach.recallMode;
+    updateModeEmblem("teach-recall-mode-emblem", mode);
+    syncModeToggleGroupVisibility();
     el("teach-mode-typing").classList.toggle("active", mode === "typing");
     el("teach-mode-paper").classList.toggle("active", mode === "paper_photo");
     el("teach-mode-btn-voice").classList.toggle("active", mode === "voice_spelling");
@@ -3738,12 +3893,15 @@
     const parts = [];
     if (!isCorrect && ev.improved_over_previous) parts.push({ text: "✨ Closer Than Last Time!", cls: "" });
     if (reasons.includes("handwriting_bonus")) parts.push({ text: "✏️ +1 Writing Bonus", cls: "writing-bonus" });
+    if (prog.leveled_up) {
+      state.sessionLevelUps += 1;
+    }
     if (tokens > 0) {
       state.sessionTokensEarned += tokens;
-      renderHudTreasure();
       parts.push({ text: `🪙 +${tokens} Treasure`, cls: "" });
       flyCoinsToTreasure(tokens, el("teach-recall-hero"));
     }
+    renderHudTreasure();
     if (parts.length) {
       microEl.classList.remove("hidden");
       microEl.innerHTML = parts
@@ -3852,6 +4010,7 @@
 
   function openSingleWordInTeach(wordId) {
     state.sessionTokensEarned = 0;
+    state.sessionLevelUps = 0;
     state.teach.lessonMode = false;
     showView("teach");
     el("teach-lesson-complete").classList.add("hidden");
@@ -4455,6 +4614,222 @@
   }
 
   // ============================================================
+  // PARENT UNIT WORD EDITOR & BACKUP / BYOK HELPERS
+  // ============================================================
+  function parseUnitWordsInput(raw) {
+    const seen = new Set();
+    const out = [];
+    String(raw || "")
+      .split(/[\n,;]+/)
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.length >= 1)
+      .forEach((w) => {
+        if (!seen.has(w)) {
+          seen.add(w);
+          out.push(w);
+        }
+      });
+    return out;
+  }
+
+  function updateUnitEditorPreview() {
+    const prev = el("unit-editor-preview");
+    if (!prev || !state.editingUnitObj) return;
+    const nextWords = parseUnitWordsInput(el("unit-editor-textarea").value);
+    const practicedSet = new Set(
+      state.words
+        .filter((w) => Number(w.correct_count || 0) + Number(w.incorrect_count || 0) > 0)
+        .map((w) => String(w.word || "").toLowerCase())
+    );
+    const preserved = nextWords.filter((w) => practicedSet.has(w)).length;
+    prev.textContent = `${nextWords.length} words ready · ${preserved} already-practiced word(s) will keep their full progress.`;
+  }
+
+  function openUnitEditorModal(unitObj) {
+    if (!unitObj) return;
+    state.editingUnitObj = unitObj;
+    const unitName = unitObj.unit_name || `Week ${unitObj.school_week || ""}`;
+    el("unit-editor-title").textContent = `Edit Words — ${unitName}`;
+    const existingWords = state.words
+      .filter((w) => w.unit_name === unitObj.unit_name)
+      .map((w) => w.word);
+    el("unit-editor-textarea").value = (existingWords.length ? existingWords : unitObj.sample_words || []).join("\n");
+    el("unit-editor-status").classList.add("hidden");
+    el("unit-editor-status").textContent = "";
+    updateUnitEditorPreview();
+    el("unit-editor-modal").classList.remove("hidden");
+  }
+
+  function closeUnitEditorModal() {
+    state.editingUnitObj = null;
+    el("unit-editor-modal").classList.add("hidden");
+  }
+
+  async function saveUnitEditorWords() {
+    const unitObj = state.editingUnitObj;
+    if (!unitObj) return;
+    const words = parseUnitWordsInput(el("unit-editor-textarea").value);
+    const statusEl = el("unit-editor-status");
+    if (!words.length) {
+      statusEl.className = "redeem-msg error";
+      statusEl.textContent = "Please enter at least 1 word.";
+      statusEl.classList.remove("hidden");
+      return;
+    }
+    const unitKey = unitObj.unit_name || String(unitObj.school_week || "custom");
+    el("btn-save-unit-words").disabled = true;
+    try {
+      const resp = await spellingFetch(`/api/spelling/units/${encodeURIComponent(unitKey)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ unit_name: unitObj.unit_name, school_week: unitObj.school_week, words }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        statusEl.className = "redeem-msg error";
+        statusEl.textContent = data.error || "Unit word editing is supported in Standalone PWA mode.";
+        statusEl.classList.remove("hidden");
+        return;
+      }
+      await loadWords();
+      await loadGuideUnits();
+      closeUnitEditorModal();
+    } catch {
+      statusEl.className = "redeem-msg error";
+      statusEl.textContent = "Could not save unit words.";
+      statusEl.classList.remove("hidden");
+    } finally {
+      el("btn-save-unit-words").disabled = false;
+    }
+  }
+
+  async function exportProgressBackup() {
+    const statusEl = el("backup-sync-status");
+    try {
+      const url = isStandaloneMode() ? "/api/spelling/backup/export" : "/api/spelling/export?all_profiles=1";
+      const resp = await spellingFetch(url);
+      if (!resp.ok) throw new Error("Export failed");
+      const data = await resp.json();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.download = `spelling-studio-backup-${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      if (statusEl) {
+        statusEl.textContent = "✅ Backup downloaded!";
+        statusEl.classList.remove("hidden");
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.textContent = `⚠️ Export failed: ${err.message}`;
+        statusEl.classList.remove("hidden");
+      }
+    }
+  }
+
+  async function importProgressBackupFile(file) {
+    if (!file) return;
+    const statusEl = el("backup-sync-status");
+    try {
+      const text = await file.text();
+      const payload = JSON.parse(text);
+      const url = isStandaloneMode() ? "/api/spelling/backup/import" : "/api/spelling/backup/sync";
+      const resp = await spellingFetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.error || "Import failed");
+      await loadProfiles();
+      await Promise.all([loadWords(), loadHome()]);
+      if (statusEl) {
+        statusEl.textContent = "✅ Backup imported!";
+        statusEl.classList.remove("hidden");
+      }
+    } catch (err) {
+      if (statusEl) {
+        statusEl.textContent = `⚠️ Import failed: ${err.message}`;
+        statusEl.classList.remove("hidden");
+      }
+    }
+  }
+
+  async function syncBackupToHomePc() {
+    const statusEl = el("backup-sync-status");
+    const rawUrl = (el("settings-backup-url").value || "").trim().replace(/\/+$/, "");
+    if (!rawUrl) {
+      statusEl.textContent = "Enter your Home PC URL first (e.g. http://192.168.1.129:8000).";
+      statusEl.classList.remove("hidden");
+      return;
+    }
+    try {
+      window.localStorage.setItem(HOME_BACKUP_URL_STORAGE_KEY, rawUrl);
+    } catch {
+      // ignore
+    }
+    el("btn-sync-home-backup").disabled = true;
+    statusEl.textContent = "🔄 Syncing to Home PC...";
+    statusEl.classList.remove("hidden");
+    try {
+      let data;
+      if (isStandaloneMode() && typeof window.LocalApiAdapter.syncBackupToHomeServer === "function") {
+        data = await window.LocalApiAdapter.syncBackupToHomeServer(rawUrl, state.activeProfileId || "niklas");
+      } else {
+        const expResp = await spellingFetch(isStandaloneMode() ? "/api/spelling/backup/export" : "/api/spelling/export?all_profiles=1");
+        const backup = await expResp.json();
+        const syncResp = await fetch(`${rawUrl}/api/spelling/backup/sync`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Profile-Id": state.activeProfileId || "niklas" },
+          body: JSON.stringify(backup),
+        });
+        data = await syncResp.json();
+        if (!syncResp.ok) throw new Error(data.error || "Sync failed");
+      }
+      statusEl.textContent = `✅ Synced to Home PC! (${(data && data.backup_file) || "saved"})`;
+    } catch (err) {
+      statusEl.textContent = `⚠️ Sync failed: ${err.message}`;
+    } finally {
+      el("btn-sync-home-backup").disabled = false;
+    }
+  }
+
+  async function testByokGeminiKey() {
+    const key = (el("settings-gemini-key").value || "").trim();
+    const statusEl = el("gemini-key-status");
+    try {
+      if (key) window.localStorage.setItem(BYOK_GEMINI_KEY_STORAGE_KEY, key);
+      else window.localStorage.removeItem(BYOK_GEMINI_KEY_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    updateByokWelcomeBanner();
+    if (!key) {
+      statusEl.textContent = "Key cleared (using Typing fallback in standalone mode).";
+      statusEl.classList.remove("hidden");
+      return;
+    }
+    statusEl.textContent = "Testing Gemini key...";
+    statusEl.classList.remove("hidden");
+    try {
+      let res;
+      if (window.GeminiBrowserClient && typeof window.GeminiBrowserClient.testApiKey === "function") {
+        res = await window.GeminiBrowserClient.testApiKey(key);
+      } else {
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+        res = { ok: r.ok, error: r.ok ? "" : `HTTP ${r.status}` };
+      }
+      statusEl.textContent = res.ok ? "✅ Gemini key works!" : `⚠️ Key check failed: ${res.error || "Invalid key"}`;
+    } catch (err) {
+      statusEl.textContent = `⚠️ Could not test key: ${err.message}`;
+    }
+  }
+
+  // ============================================================
   // WIRE EVENTS & INIT
   // ============================================================
   function wireEvents() {
@@ -4603,6 +4978,48 @@
       }
     });
 
+    el("btn-open-byok-settings").addEventListener("click", () => {
+      toggleSettingsPopover(true);
+      requestParentApproval(() => {
+        setParentalControlsUnlocked(true);
+        setTimeout(() => el("settings-gemini-key").focus(), 40);
+      });
+    });
+    el("settings-gemini-key").addEventListener("change", (e) => {
+      const val = (e.target.value || "").trim();
+      try {
+        if (val) window.localStorage.setItem(BYOK_GEMINI_KEY_STORAGE_KEY, val);
+        else window.localStorage.removeItem(BYOK_GEMINI_KEY_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      updateByokWelcomeBanner();
+    });
+    el("btn-test-gemini-key").addEventListener("click", testByokGeminiKey);
+    el("btn-export-backup").addEventListener("click", exportProgressBackup);
+    el("input-import-backup").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) importProgressBackupFile(file);
+      e.target.value = "";
+    });
+    el("settings-backup-url").addEventListener("change", (e) => {
+      try {
+        window.localStorage.setItem(HOME_BACKUP_URL_STORAGE_KEY, (e.target.value || "").trim());
+      } catch {
+        // ignore
+      }
+    });
+    el("btn-sync-home-backup").addEventListener("click", syncBackupToHomePc);
+
+    // Parent Unit Editor modal
+    el("btn-close-unit-editor").addEventListener("click", closeUnitEditorModal);
+    el("btn-cancel-unit-editor").addEventListener("click", closeUnitEditorModal);
+    el("unit-editor-modal").addEventListener("click", (e) => {
+      if (e.target === el("unit-editor-modal")) closeUnitEditorModal();
+    });
+    el("unit-editor-textarea").addEventListener("input", updateUnitEditorPreview);
+    el("btn-save-unit-words").addEventListener("click", saveUnitEditorWords);
+
     // PIN-Protected Parental Controls Unlock & Per-Device Modality Toggles
     el("btn-unlock-parent-controls").addEventListener("click", () => {
       requestParentApproval(() => setParentalControlsUnlocked(true));
@@ -4619,6 +5036,7 @@
         state.enabledModalities = next;
         saveDeviceModalities();
         applyDeviceModalityVisibility();
+        syncModeToggleGroupVisibility();
         // Refresh active view cleanly
         if (state.activeView === "practice" && currentWarmupItem()) {
           renderWarmupWord();
@@ -4664,6 +5082,7 @@
       } catch {
         // Ignore storage errors
       }
+      syncModeToggleGroupVisibility();
       // Immediately unlock/re-lock toggles on the active word
       if (state.activeView === "practice" && currentWarmupItem()) {
         const item = currentWarmupItem();
@@ -5047,9 +5466,14 @@
     initTypingOverridePref();
     initResponsiveQrDetails();
     wireEvents();
+    if (isStandaloneMode() && typeof window.LocalApiAdapter.init === "function") {
+      await window.LocalApiAdapter.init();
+    }
     await loadBootstrap();
     await loadProfiles();
     await Promise.all([loadWords(), loadHome()]);
+    updateByokWelcomeBanner();
+    syncModeToggleGroupVisibility();
     showView("home");
   }
 

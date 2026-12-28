@@ -15,15 +15,18 @@
 <body>
   <div class="page-shell spelling-shell">
     <!-- MINIMAL GAME HUD HEADER -->
-    <header class="game-hud">
+    <header id="game-hud" class="game-hud">
       <div class="hud-left">
         <button id="btn-back-home" class="btn btn-secondary btn-compact hidden" type="button">← Home</button>
         <button id="btn-hud-brand" class="hud-brand-btn" type="button" title="Back to Start Screen">
           <span class="hud-title">Spelling Studio</span>
         </button>
 
-        <!-- Child Profile Switcher Pill -->
-        <div class="profile-anchor">
+        <!-- Session Level-Up Pill (shown ONLY during active sessions when >= 1 word levels up) -->
+        <span id="hud-session-levelups" class="hud-levelup-pill hidden" aria-live="polite">⬆️ 🌱×1</span>
+
+        <!-- Child Profile Switcher Pill (Home / Ladder / Guide / Target only) -->
+        <div id="hud-profile-anchor" class="profile-anchor">
           <button id="btn-profile-toggle" class="hud-profile-pill" type="button" aria-expanded="false" aria-controls="profile-popover" title="Switch child profile">
             <span id="hud-profile-avatar" aria-hidden="true">🦁</span>
             <span id="hud-profile-name">Niklas</span>
@@ -152,6 +155,37 @@
                       📚 Lesson Coaching Reference
                     </button>
                   </div>
+
+                  <!-- BYOK Free Gemini API Key (Standalone PWA) -->
+                  <div style="border-top:1px dashed var(--border-subtle); padding-top:8px;" class="stack-sm">
+                    <div class="row-between">
+                      <label class="field-label" for="settings-gemini-key" style="margin:0;">🔑 Free Gemini Key (BYOK)</label>
+                      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="font-size:0.76rem; font-weight:700; color:var(--accent-primary);">Get Free Key ↗</a>
+                    </div>
+                    <div class="row" style="gap:6px;">
+                      <input id="settings-gemini-key" class="compact-select" type="password" placeholder="AIza..." autocomplete="off" style="flex:1; min-width:0;" />
+                      <button id="btn-test-gemini-key" class="btn btn-secondary btn-compact" type="button">Test Key</button>
+                    </div>
+                    <div id="gemini-key-status" class="hint-text hidden" style="font-size:0.78rem;"></div>
+                  </div>
+
+                  <!-- Progress Backup & Home PC Sync -->
+                  <div style="border-top:1px dashed var(--border-subtle); padding-top:8px;" class="stack-sm">
+                    <div class="field-label" style="margin-bottom:2px;">💾 Backup &amp; Home PC Sync</div>
+                    <div class="row" style="gap:6px;">
+                      <button id="btn-export-backup" class="btn btn-secondary btn-compact" type="button" style="flex:1;">💾 Export (.json)</button>
+                      <label class="btn btn-secondary btn-compact" for="input-import-backup" style="flex:1; text-align:center; cursor:pointer;">📥 Import (.json)</label>
+                      <input id="input-import-backup" type="file" accept=".json,application/json" class="sr-only-input" />
+                    </div>
+                    <div>
+                      <label class="field-label" for="settings-backup-url">Home Backup Server URL (optional)</label>
+                      <input id="settings-backup-url" class="compact-select" type="url" placeholder="http://192.168.1.129:8000" style="width:100%;" />
+                    </div>
+                    <button id="btn-sync-home-backup" class="btn btn-go btn-compact" type="button" style="width:100%;">
+                      🔄 Sync to Home PC
+                    </button>
+                    <div id="backup-sync-status" class="hint-text hidden" style="font-size:0.78rem;"></div>
+                  </div>
                 </div>
               </div>
 
@@ -196,6 +230,12 @@
          VIEW 0: START SCREEN (DEFAULT LANDING VIEW)
          ============================================================ -->
     <section id="view-home" class="tab-panel home-screen" aria-label="Start Screen">
+      <!-- Friend First-Run BYOK Banner (Standalone PWA when no Gemini key saved yet) -->
+      <div id="home-byok-banner" class="byok-welcome-banner hidden" role="status">
+        <span>👋 Welcome! Add a free Gemini key in <strong>⚙️ Parental Controls</strong> to unlock Camera &amp; Mic — or play right now with Typing!</span>
+        <button id="btn-open-byok-settings" class="btn btn-secondary btn-compact" type="button">🔑 Add Free Key</button>
+      </div>
+
       <div class="home-hero">
         <h2 class="home-heading">What do you want to play?</h2>
       </div>
@@ -275,14 +315,15 @@
       <div id="warmup-active" class="game-stage hidden">
         <div class="card game-stage-card">
           <div class="stage-strip">
-            <div class="row" style="gap:10px;">
+            <div class="row" style="gap:8px; flex-wrap:wrap;">
+              <span id="warmup-mode-emblem" class="mode-emblem emblem-paper">✏️ Write</span>
               <span id="practice-word-level-badge" class="word-lvl-pill" title="Current word level">🌰 New (L0)</span>
               <div id="warmup-progress-dots" class="warmup-dot-bar" aria-label="Practice progress"></div>
             </div>
             <div class="row" style="gap:6px;">
               <button id="btn-warmup-parent-tip" class="btn btn-secondary btn-compact hidden" type="button" title="Parent Coaching Tip for this Unit">👨‍👩‍👦 Tip</button>
               <span id="warmup-mode-policy-badge" class="policy-badge hidden">✏️ Write on paper!</span>
-              <div class="mode-toggle mini" role="group" aria-label="Input mode">
+              <div id="warmup-mode-toggle-group" class="mode-toggle mini hidden" role="group" aria-label="Input mode">
                 <button id="warmup-mode-paper" class="mode-toggle-btn active" type="button" data-mode="paper_photo" title="Write on paper (QR Photo)">📷</button>
                 <button id="mode-btn-voice" class="mode-toggle-btn" type="button" data-mode="voice_spelling" title="Spell Out Loud (Mic)">🎤</button>
                 <button id="warmup-mode-typing" class="mode-toggle-btn hidden" type="button" data-mode="typing" title="Type on keyboard (Fallback)">⌨️</button>
@@ -561,11 +602,13 @@
           <!-- STEP 2: SPELL ALOUD (LOOKING AT THE WORD, WITH TYPING FALLBACK) -->
           <div id="teach-step-2" class="teach-step-pane stack-sm hidden">
             <div class="stage-strip">
-              <button id="btn-teach-back-1" class="icon-ghost-btn" type="button" title="Back to See">←</button>
-              <span class="hint-text" style="font-weight:700; font-size:0.9rem;">Spell it out loud!</span>
+              <div class="row" style="gap:8px;">
+                <button id="btn-teach-back-1" class="icon-ghost-btn" type="button" title="Back to See">←</button>
+                <span id="teach-copy-mode-emblem" class="mode-emblem emblem-voice">🎤 Spell Aloud</span>
+              </div>
               <div class="row" style="gap:6px;">
-                <span id="teach-copy-mode-policy-badge" class="policy-badge typing-turn">🎤 Spell aloud!</span>
-                <div class="mode-toggle mini" role="group" aria-label="Step 2 input mode">
+                <span id="teach-copy-mode-policy-badge" class="policy-badge typing-turn hidden">🎤 Spell aloud!</span>
+                <div id="teach-copy-mode-toggle-group" class="mode-toggle mini hidden" role="group" aria-label="Step 2 input mode">
                   <button id="teach-copy-mode-voice" class="mode-toggle-btn active" type="button" data-mode="voice_spelling" title="Spell Out Loud (Mic)">🎤</button>
                   <button id="teach-copy-mode-typing" class="mode-toggle-btn hidden" type="button" data-mode="typing" title="Type (Fallback)">⌨️</button>
                   <button id="teach-copy-mode-paper" class="mode-toggle-btn hidden" type="button" data-mode="paper_photo" title="Write on paper">📷</button>
@@ -675,11 +718,13 @@
           <!-- STEP 3: WRITE FROM MEMORY (PAPER PHOTO DEFAULT + TYPING FALLBACK) -->
           <div id="teach-step-3" class="teach-step-pane stack-sm hidden">
             <div class="stage-strip">
-              <button id="btn-teach-back-2" class="icon-ghost-btn" type="button" title="Back to Spell Aloud">←</button>
-              <span class="hint-text" style="font-weight:700; font-size:0.9rem;">Write it from memory!</span>
+              <div class="row" style="gap:8px;">
+                <button id="btn-teach-back-2" class="icon-ghost-btn" type="button" title="Back to Spell Aloud">←</button>
+                <span id="teach-recall-mode-emblem" class="mode-emblem emblem-paper">✏️ Write</span>
+              </div>
               <div class="row" style="gap:6px;">
-                <span id="teach-recall-mode-policy-badge" class="policy-badge paper-turn">✏️ Write on paper!</span>
-                <div class="mode-toggle mini" role="group" aria-label="Write input mode">
+                <span id="teach-recall-mode-policy-badge" class="policy-badge paper-turn hidden">✏️ Write on paper!</span>
+                <div id="teach-recall-mode-toggle-group" class="mode-toggle mini hidden" role="group" aria-label="Write input mode">
                   <button id="teach-mode-paper" class="mode-toggle-btn active" type="button" data-mode="paper_photo" title="Write on paper (Camera / QR)">📷</button>
                   <button id="teach-mode-btn-voice" class="mode-toggle-btn" type="button" data-mode="voice_spelling" title="Spell Out Loud (Mic)">🎤</button>
                   <button id="teach-mode-typing" class="mode-toggle-btn hidden" type="button" data-mode="typing" title="Type (Fallback)">⌨️</button>
@@ -1474,6 +1519,32 @@
           <input id="toggle-briefing-remind-again" type="checkbox" />
           <span>Remind me again next time</span>
         </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       PARENT UNIT WORD EDITOR MODAL (NON-DESTRUCTIVE OVERRIDE)
+       ============================================================ -->
+  <div id="unit-editor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="unit-editor-title">
+    <div class="briefing-modal-card">
+      <div class="row-between" style="margin-bottom:10px;">
+        <div>
+          <div class="briefing-kicker">✏️ Parent Unit Editor</div>
+          <h2 id="unit-editor-title" style="margin:2px 0 0; font-size:1.25rem;">Edit Unit Words</h2>
+        </div>
+        <button id="btn-close-unit-editor" class="btn btn-secondary btn-compact" type="button" aria-label="Close unit editor">✕</button>
+      </div>
+      <p class="hint-text" style="margin:0 0 10px; font-size:0.86rem;">
+        Paste or edit this unit's weekly words (one per line or comma-separated). Progress on already-practiced words is always preserved!
+      </p>
+      <label class="field-label" for="unit-editor-textarea">Unit Words</label>
+      <textarea id="unit-editor-textarea" rows="6" style="width:100%; font-size:0.96rem; padding:10px; border-radius:12px; border:2px solid var(--border-subtle);" placeholder="one word per line..."></textarea>
+      <div id="unit-editor-preview" class="hint-text" style="margin-top:8px; font-size:0.82rem;"></div>
+      <div id="unit-editor-status" class="redeem-msg hidden" role="status"></div>
+      <div class="row" style="justify-content:flex-end; gap:8px; margin-top:12px;">
+        <button id="btn-cancel-unit-editor" class="btn btn-secondary btn-compact" type="button">Cancel</button>
+        <button id="btn-save-unit-words" class="btn btn-go btn-compact" type="button">💾 Save Unit Words</button>
       </div>
     </div>
   </div>

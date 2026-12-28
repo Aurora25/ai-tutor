@@ -15,6 +15,7 @@ import sys
 import time
 import urllib.parse
 import uuid
+from datetime import datetime, timezone
 from email.parser import BytesParser
 from email.policy import default as email_default_policy
 from http import HTTPStatus
@@ -646,8 +647,30 @@ def make_handler(ctx: TutorAppContext) -> type[BaseHTTPRequestHandler]:
         TimeoutError,
     )
 
+    CORS_BACKUP_PATHS = ("/api/spelling/backup/sync", "/api/spelling/export")
+
     class TutorRequestHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
+
+        def _should_send_cors(self) -> bool:
+            raw_path = urllib.parse.urlparse(getattr(self, "path", "") or "").path
+            return raw_path in CORS_BACKUP_PATHS
+
+        def _send_cors_headers(self) -> None:
+            if self._should_send_cors():
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Profile-Id")
+
+        def do_OPTIONS(self) -> None:  # noqa: N802
+            self._body_consumed = True
+            try:
+                self.send_response(HTTPStatus.NO_CONTENT)
+                self._send_cors_headers()
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            except CLIENT_DISCONNECT_ERRORS:
+                self.close_connection = True
 
         def handle_one_request(self) -> None:
             try:
@@ -691,6 +714,7 @@ def make_handler(ctx: TutorAppContext) -> type[BaseHTTPRequestHandler]:
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "no-store")
+                self._send_cors_headers()
                 if self.close_connection:
                     self.send_header("Connection", "close")
                 self.end_headers()
@@ -933,6 +957,54 @@ def make_handler(ctx: TutorAppContext) -> type[BaseHTTPRequestHandler]:
 
                 if path == "/api/theme":
                     self._send_json(HTTPStatus.OK, ctx.theme)
+                    return
+
+                if path == "/api/spelling/export":
+                    grade = ctx.curriculum.grade_level
+                    all_flag = str(query.get("all_profiles", ["0"])[0]).strip().lower() in (
+                        "1",
+                        "true",
+                        "yes",
+                    )
+                    if all_flag:
+                        profiles = ctx.db.list_profiles()
+                    else:
+                        profiles = [self._resolve_profile(query=query)]
+
+                    word_progress: list[dict[str, Any]] = []
+                    attempts: list[dict[str, Any]] = []
+                    lessons: list[dict[str, Any]] = []
+                    redemptions: list[dict[str, Any]] = []
+                    for prof in profiles:
+                        pid = str(prof["profile_id"])
+                        prog_map = ctx.db.list_spelling_progress(grade, profile_id=pid)
+                        word_progress.extend(prog_map.values())
+                        att_map = ctx.db.list_all_spelling_attempts(
+                            grade, limit_per_word=500, profile_id=pid
+                        )
+                        for att_list in att_map.values():
+                            attempts.extend(att_list)
+                        lessons.extend(ctx.db.list_lessons(grade, profile_id=pid))
+                        for rdm in ctx.db.list_token_redemptions(grade, limit=500, profile_id=pid):
+                            rdm_copy = dict(rdm)
+                            rdm_copy["profile_id"] = pid
+                            rdm_copy["grade_level"] = grade
+                            redemptions.append(rdm_copy)
+
+                    attempts.sort(key=lambda a: float(a.get("created_at") or 0.0))
+                    custom_words = ctx.db.list_custom_spelling_words(grade)
+                    payload = {
+                        "schema_version": 1,
+                        "exported_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                        "grade_level": grade,
+                        "profiles": profiles,
+                        "word_progress": word_progress,
+                        "attempts": attempts,
+                        "lessons": lessons,
+                        "custom_words": custom_words,
+                        "redemptions": redemptions,
+                    }
+                    self._send_json(HTTPStatus.OK, payload)
                     return
 
                 if path == "/api/spelling/profiles":
@@ -1274,6 +1346,279 @@ def make_handler(ctx: TutorAppContext) -> type[BaseHTTPRequestHandler]:
             query = urllib.parse.parse_qs(parsed.query)
 
             try:
+                if path == "/api/spelling/backup/sync":
+                    body = self._read_json_body()
+                    grade = int(body.get("grade_level") or ctx.curriculum.grade_level)
+                    incoming_profiles = body.get("profiles") if isinstance(body.get("profiles"), list) else []
+                    incoming_progress = (
+                        body.get("word_progress") if isinstance(body.get("word_progress"), list) else []
+                    )
+                    incoming_attempts = body.get("attempts") if isinstance(body.get("attempts"), list) else []
+                    incoming_lessons = body.get("lessons") if isinstance(body.get("lessons"), list) else []
+                    incoming_custom = (
+                        body.get("custom_words") if isinstance(body.get("custom_words"), list) else []
+                    )
+                    incoming_redemptions = (
+                        body.get("redemptions") if isinstance(body.get("redemptions"), list) else []
+                    )
+
+                    # Determine profile tag for snapshot filename
+                    header_pid = str(self.headers.get("X-Profile-Id") or "").strip()
+                    first_pid = (
+                        str(incoming_profiles[0].get("profile_id") or "").strip()
+                        if incoming_profiles and isinstance(incoming_profiles[0], dict)
+                        else ""
+                    )
+                    profile_tag = re.sub(
+                        r"[^a-zA-Z0-9_-]+", "_", header_pid or first_pid or DEFAULT_PROFILE_ID
+                    ).strip("_") or DEFAULT_PROFILE_ID
+
+                    # Save timestamped snapshot in data/backups/ (keep latest 20)
+                    backups_dir = ctx.db.db_path.parent / "backups"
+                    backups_dir.mkdir(parents=True, exist_ok=True)
+                    now_utc = datetime.now(timezone.utc)
+                    stamp = now_utc.strftime("%Y-%m-%d_%H%M%S")
+                    backup_filename = f"{profile_tag}_{stamp}.json"
+                    backup_path = backups_dir / backup_filename
+                    backup_path.write_text(
+                        json.dumps(body, ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
+                    existing_snaps = sorted(
+                        backups_dir.glob("*.json"),
+                        key=lambda p: p.stat().st_mtime,
+                        reverse=True,
+                    )
+                    for old_snap in existing_snaps[20:]:
+                        try:
+                            old_snap.unlink()
+                        except OSError:
+                            pass
+
+                    counts = {
+                        "profiles": 0,
+                        "progress": 0,
+                        "attempts": 0,
+                        "lessons": 0,
+                        "custom_words": 0,
+                        "redemptions": 0,
+                    }
+
+                    # 1. Merge profiles
+                    for prof in incoming_profiles:
+                        if not isinstance(prof, dict):
+                            continue
+                        pid = str(prof.get("profile_id") or "").strip()
+                        dname = str(prof.get("display_name") or "").strip()
+                        if not pid or not dname:
+                            continue
+                        if not ctx.db.get_profile(pid):
+                            ctx.db.create_profile(
+                                dname,
+                                avatar=str(prof.get("avatar") or "🦊"),
+                                grade_level=int(prof.get("grade_level") or grade),
+                                profile_id=pid,
+                            )
+                        counts["profiles"] += 1
+
+                    # 2. Merge custom words
+                    for cw in incoming_custom:
+                        if not isinstance(cw, dict):
+                            continue
+                        wid = str(cw.get("word_id") or "").strip()
+                        wstr = str(cw.get("word") or "").strip()
+                        if not wid or not wstr:
+                            continue
+                        ctx.db.upsert_custom_spelling_word(
+                            grade_level=int(cw.get("grade_level") or grade),
+                            word_id=wid,
+                            word=wstr,
+                            skill_id=str(cw.get("skill_id") or "ela.spelling.grade1_core"),
+                            source=str(cw.get("source") or "parent_custom"),
+                            source_week=cw.get("source_week"),
+                            phonics_group=cw.get("phonics_group"),
+                            phonics_chunks=cw.get("phonics_chunks"),
+                            is_rule_exception=bool(cw.get("is_rule_exception", False)),
+                            teaching_tip=cw.get("teaching_tip"),
+                            mnemonic=cw.get("mnemonic"),
+                            example_sentence=cw.get("example_sentence"),
+                            read_aloud_text=cw.get("read_aloud_text"),
+                            difficulty=str(cw.get("difficulty") or "standard"),
+                            watch_reversals=cw.get("watch_reversals"),
+                            remediation_id=cw.get("remediation_id"),
+                            paper_layout_hint=cw.get("paper_layout_hint"),
+                        )
+                        counts["custom_words"] += 1
+
+                    # 3. Merge word progress (keep newer last_attempted_at or higher counts)
+                    for wp in incoming_progress:
+                        if not isinstance(wp, dict):
+                            continue
+                        wid = str(wp.get("word_id") or "").strip()
+                        wstr = str(wp.get("word") or "").strip()
+                        if not wid or not wstr:
+                            continue
+                        pid = str(wp.get("profile_id") or header_pid or DEFAULT_PROFILE_ID).strip() or DEFAULT_PROFILE_ID
+                        w_grade = int(wp.get("grade_level") or grade)
+                        existing = ctx.db.get_spelling_progress(w_grade, wid, profile_id=pid)
+                        inc_ts = float(wp.get("last_attempted_at") or 0.0)
+                        ex_ts = float((existing or {}).get("last_attempted_at") or 0.0)
+                        if existing and ex_ts > inc_ts and (
+                            int(existing.get("correct_count", 0)) + int(existing.get("incorrect_count", 0))
+                            >= int(wp.get("correct_count", 0)) + int(wp.get("incorrect_count", 0))
+                        ):
+                            continue
+                        ctx.db.upsert_spelling_progress(
+                            grade_level=w_grade,
+                            word_id=wid,
+                            word=wstr,
+                            mastery_level=int(wp.get("mastery_level", 0)),
+                            correct_count=int(wp.get("correct_count", 0)),
+                            incorrect_count=int(wp.get("incorrect_count", 0)),
+                            current_streak=int(wp.get("current_streak", 0)),
+                            best_streak=max(
+                                int(wp.get("best_streak", 0)),
+                                int((existing or {}).get("best_streak", 0)),
+                            ),
+                            effort_tokens_earned=max(
+                                int(wp.get("effort_tokens_earned", 0)),
+                                int((existing or {}).get("effort_tokens_earned", 0)),
+                            ),
+                            needs_reteach=bool(wp.get("needs_reteach", False)),
+                            custom_mnemonic_text=wp.get("custom_mnemonic_text")
+                            or (existing or {}).get("custom_mnemonic_text"),
+                            introduced_at=wp.get("introduced_at") or (existing or {}).get("introduced_at"),
+                            last_attempted_at=wp.get("last_attempted_at"),
+                            last_correct_at=wp.get("last_correct_at") or (existing or {}).get("last_correct_at"),
+                            last_incorrect_at=wp.get("last_incorrect_at")
+                            or (existing or {}).get("last_incorrect_at"),
+                            next_review_at=wp.get("next_review_at"),
+                            level_changed_at=wp.get("level_changed_at")
+                            or (existing or {}).get("level_changed_at"),
+                            profile_id=pid,
+                        )
+                        counts["progress"] += 1
+
+                    # 4. Merge attempts (insert if attempt_id not already present)
+                    for att in incoming_attempts:
+                        if not isinstance(att, dict):
+                            continue
+                        aid = str(att.get("attempt_id") or "").strip()
+                        wid = str(att.get("word_id") or "").strip()
+                        wstr = str(att.get("word") or "").strip()
+                        if not aid or not wid or not wstr:
+                            continue
+                        if ctx.db.get_spelling_attempt(aid):
+                            continue
+                        pid = str(att.get("profile_id") or header_pid or DEFAULT_PROFILE_ID).strip() or DEFAULT_PROFILE_ID
+                        ctx.db.record_spelling_attempt(
+                            attempt_id=aid,
+                            grade_level=int(att.get("grade_level") or grade),
+                            word_id=wid,
+                            word=wstr,
+                            context=str(att.get("context") or "practice"),
+                            response_mode=str(att.get("response_mode") or "typing"),
+                            submitted_text=str(att.get("submitted_text") or ""),
+                            is_correct=bool(att.get("is_correct", False)),
+                            similarity_score=float(att.get("similarity_score", 0.0)),
+                            improved_over_previous=bool(att.get("improved_over_previous", False)),
+                            effort_tokens_awarded=int(att.get("effort_tokens_awarded", 0)),
+                            level_before=int(att.get("level_before", 0)),
+                            level_after=int(att.get("level_after", 0)),
+                            leveled_up=bool(att.get("leveled_up", False)),
+                            submission_id=att.get("submission_id"),
+                            diagnostics=att.get("diagnostics") if isinstance(att.get("diagnostics"), dict) else {},
+                            created_at=float(att.get("created_at") or time.time()),
+                            local_date=str(att.get("local_date") or ""),
+                            profile_id=pid,
+                        )
+                        counts["attempts"] += 1
+
+                    # 5. Merge lessons & redemptions cleanly inside SQLite
+                    with ctx.db.connect() as conn:
+                        for les in incoming_lessons:
+                            if not isinstance(les, dict):
+                                continue
+                            lid = str(les.get("lesson_id") or "").strip()
+                            if not lid:
+                                continue
+                            pid = str(les.get("profile_id") or header_pid or DEFAULT_PROFILE_ID).strip() or DEFAULT_PROFILE_ID
+                            w_ids = les.get("word_ids") if isinstance(les.get("word_ids"), list) else []
+                            c_ids = (
+                                les.get("completed_word_ids")
+                                if isinstance(les.get("completed_word_ids"), list)
+                                else []
+                            )
+                            conn.execute(
+                                """
+                                INSERT INTO spelling_lessons (
+                                    lesson_id, profile_id, grade_level, lesson_number,
+                                    word_ids_json, completed_word_ids_json, status, created_at, completed_at
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                ON CONFLICT(lesson_id) DO UPDATE SET
+                                    completed_word_ids_json = CASE
+                                        WHEN length(excluded.completed_word_ids_json) >= length(spelling_lessons.completed_word_ids_json)
+                                        THEN excluded.completed_word_ids_json
+                                        ELSE spelling_lessons.completed_word_ids_json
+                                    END,
+                                    status = CASE
+                                        WHEN excluded.status = 'completed' OR spelling_lessons.status = 'completed'
+                                        THEN 'completed'
+                                        ELSE excluded.status
+                                    END,
+                                    completed_at = COALESCE(spelling_lessons.completed_at, excluded.completed_at)
+                                """,
+                                (
+                                    lid,
+                                    pid,
+                                    int(les.get("grade_level") or grade),
+                                    int(les.get("lesson_number") or 1),
+                                    json.dumps(w_ids, ensure_ascii=False),
+                                    json.dumps(c_ids, ensure_ascii=False),
+                                    str(les.get("status") or "active"),
+                                    float(les.get("created_at") or time.time()),
+                                    les.get("completed_at"),
+                                ),
+                            )
+                            counts["lessons"] += 1
+
+                        for rdm in incoming_redemptions:
+                            if not isinstance(rdm, dict):
+                                continue
+                            rid = str(rdm.get("redemption_id") or "").strip()
+                            if not rid:
+                                continue
+                            pid = str(rdm.get("profile_id") or header_pid or DEFAULT_PROFILE_ID).strip() or DEFAULT_PROFILE_ID
+                            cur = conn.execute(
+                                """
+                                INSERT OR IGNORE INTO spelling_token_redemptions (
+                                    redemption_id, profile_id, grade_level, tokens_spent, note, created_at, local_date
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                                """,
+                                (
+                                    rid,
+                                    pid,
+                                    int(rdm.get("grade_level") or grade),
+                                    int(rdm.get("tokens_spent") or 0),
+                                    str(rdm.get("note") or "")[:120],
+                                    float(rdm.get("created_at") or time.time()),
+                                    str(rdm.get("local_date") or ""),
+                                ),
+                            )
+                            if cur.rowcount > 0:
+                                counts["redemptions"] += 1
+
+                    self._send_json(
+                        HTTPStatus.OK,
+                        {
+                            "ok": True,
+                            "synced_at": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                            "backup_file": backup_filename,
+                            "counts": counts,
+                        },
+                    )
+                    return
+
                 if path == "/api/spelling/tokens/redeem":
                     body = self._read_json_body()
                     profile = self._resolve_profile(query=query, body=body)

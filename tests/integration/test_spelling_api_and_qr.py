@@ -1066,6 +1066,126 @@ class SpellingApiAndQrIntegrationTests(unittest.TestCase):
         self.assertEqual(hist_m["total_spent"], 0)
         self.assertEqual(hist_m["redemptions"], [])
 
+    def test_portable_backup_export_and_cors_backup_sync_merge(self) -> None:
+        # 1. Record progress + redemption for Niklas and export portable backup JSON
+        self.http.post(
+            f"{self.base_url}/api/spelling/attempt",
+            headers={"X-Profile-Id": "niklas"},
+            json={"word_id": "g1-sp-had", "submitted_text": "had", "context": "teaching"},
+            timeout=5,
+        )
+        self.http.post(
+            f"{self.base_url}/api/spelling/tokens/redeem",
+            headers={"X-Profile-Id": "niklas"},
+            json={"tokens": 1, "note": "Sticker"},
+            timeout=5,
+        )
+
+        exp = self.http.get(
+            f"{self.base_url}/api/spelling/export?profile_id=niklas",
+            timeout=5,
+        )
+        self.assertEqual(exp.status_code, 200)
+        self.assertEqual(exp.headers.get("Access-Control-Allow-Origin"), "*")
+        backup = exp.json()
+        self.assertEqual(backup["schema_version"], 1)
+        self.assertEqual(backup["grade_level"], 1)
+        self.assertEqual(len(backup["profiles"]), 1)
+        self.assertEqual(backup["profiles"][0]["profile_id"], "niklas")
+        self.assertEqual(len(backup["word_progress"]), 1)
+        self.assertEqual(len(backup["attempts"]), 1)
+        self.assertEqual(len(backup["redemptions"]), 1)
+
+        # 2. CORS preflight OPTIONS on /api/spelling/backup/sync
+        opt = self.http.options(f"{self.base_url}/api/spelling/backup/sync", timeout=5)
+        self.assertIn(opt.status_code, (200, 204))
+        self.assertEqual(opt.headers.get("Access-Control-Allow-Origin"), "*")
+        self.assertIn("POST", opt.headers.get("Access-Control-Allow-Methods", ""))
+
+        # 3. POST /api/spelling/backup/sync merges a standalone phone backup for a new profile into SQLite
+        incoming_backup = {
+            "schema_version": 1,
+            "grade_level": 1,
+            "profiles": [{"profile_id": "pixel_kid", "display_name": "Pixel Kid", "avatar": "🐼", "grade_level": 1}],
+            "word_progress": [
+                {
+                    "profile_id": "pixel_kid",
+                    "grade_level": 1,
+                    "word_id": "g1-sp-bag",
+                    "word": "bag",
+                    "mastery_level": 3,
+                    "correct_count": 5,
+                    "incorrect_count": 0,
+                    "current_streak": 3,
+                    "best_streak": 3,
+                    "effort_tokens_earned": 8,
+                }
+            ],
+            "attempts": [
+                {
+                    "attempt_id": "pwa_att_1",
+                    "profile_id": "pixel_kid",
+                    "grade_level": 1,
+                    "word_id": "g1-sp-bag",
+                    "word": "bag",
+                    "context": "warmup",
+                    "response_mode": "paper_photo",
+                    "submitted_text": "bag",
+                    "is_correct": True,
+                    "similarity_score": 1.0,
+                    "effort_tokens_awarded": 3,
+                    "level_before": 2,
+                    "level_after": 3,
+                    "leveled_up": True,
+                    "created_at": 1766900000.0,
+                    "local_date": "2026-12-28",
+                }
+            ],
+            "lessons": [],
+            "custom_words": [],
+            "redemptions": [
+                {
+                    "redemption_id": "rdm_pwa_001",
+                    "profile_id": "pixel_kid",
+                    "grade_level": 1,
+                    "tokens_spent": 2,
+                    "note": "Lego",
+                    "created_at": 1766900100.0,
+                    "local_date": "2026-12-28",
+                }
+            ],
+        }
+        sync_resp = self.http.post(
+            f"{self.base_url}/api/spelling/backup/sync",
+            json=incoming_backup,
+            timeout=5,
+        )
+        self.assertEqual(sync_resp.status_code, 200)
+        self.assertEqual(sync_resp.headers.get("Access-Control-Allow-Origin"), "*")
+        sd = sync_resp.json()
+        self.assertTrue(sd["ok"])
+        self.assertTrue(sd.get("backup_file"))
+        # Snapshot file was written to temp backups directory alongside db_path
+        backups_dir = Path(self.tmp.name) / "backups"
+        self.assertTrue((backups_dir / sd["backup_file"]).is_file())
+
+        # Merged data is immediately visible via /api/spelling/words & /api/spelling/tokens/history
+        pk_words = self.http.get(
+            f"{self.base_url}/api/spelling/words",
+            headers={"X-Profile-Id": "pixel_kid"},
+            timeout=5,
+        ).json()["words"]
+        bag = next(w for w in pk_words if w["word_id"] == "g1-sp-bag")
+        self.assertEqual(bag["mastery_level"], 3)
+        pk_hist = self.http.get(
+            f"{self.base_url}/api/spelling/tokens/history",
+            headers={"X-Profile-Id": "pixel_kid"},
+            timeout=5,
+        ).json()
+        self.assertEqual(pk_hist["total_earned"], 8)
+        self.assertEqual(pk_hist["total_spent"], 2)
+        self.assertEqual(pk_hist["total_tokens"], 6)
+
 
 if __name__ == "__main__":
     unittest.main()

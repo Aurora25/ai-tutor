@@ -1,5 +1,5 @@
 /* Offline-First Service Worker for Standalone Spelling Studio PWA. */
-const CACHE_NAME = "spelling-studio-pwa-v5";
+const CACHE_NAME = "spelling-studio-pwa-v6";
 const APP_SHELL_ASSETS = [
   "./",
   "./index.html",

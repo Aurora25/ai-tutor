@@ -1664,11 +1664,14 @@ def determine_input_policy(
             "typing_ratio": typing_ratio,
         }
 
-    can_non_paper = (
-        (not force_paper)
-        and (paper_attempts >= 1)
-        and (last_mode == "paper_photo")
-        and (((non_paper_attempts + 1) / (total + 1)) <= max_typing_ratio + 1e-9)
+    seeded_eligible = (int(mastery_level) >= 1) and (total == 0)
+    can_non_paper = (not force_paper) and (
+        seeded_eligible
+        or (
+            (paper_attempts >= 1)
+            and (last_mode == "paper_photo")
+            and (((non_paper_attempts + 1) / (total + 1)) <= max_typing_ratio + 1e-9)
+        )
     )
     if can_non_paper:
         return {
@@ -2064,6 +2067,16 @@ def build_practice_queue(
             }
         )
 
+    # Start Practice on Word #1 with a voice_spelling word whenever one is in the set
+    first_voice_idx = next(
+        (i for i, it in enumerate(items) if it["input_policy"]["recommended_mode"] == "voice_spelling"),
+        None,
+    )
+    if first_voice_idx is not None and first_voice_idx > 0:
+        items.insert(0, items.pop(first_voice_idx))
+        for new_pos, it in enumerate(items, start=1):
+            it["position"] = new_pos
+
     return {
         "total_words": len(items),
         "default_input_mode": default_input_mode,
@@ -2275,6 +2288,16 @@ def build_target_practice_queue(
                 "timeline_stats": stats,
             }
         )
+
+    # Start Target Practice on Word #1 with a voice_spelling word whenever one is in the set
+    first_voice_idx = next(
+        (i for i, it in enumerate(items) if it["input_policy"]["recommended_mode"] == "voice_spelling"),
+        None,
+    )
+    if first_voice_idx is not None and first_voice_idx > 0:
+        items.insert(0, items.pop(first_voice_idx))
+        for new_pos, it in enumerate(items, start=1):
+            it["position"] = new_pos
 
     return {
         "mode": "target_practice",

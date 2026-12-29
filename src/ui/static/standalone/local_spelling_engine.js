@@ -1013,11 +1013,13 @@
       };
     }
 
+    const seededEligible = Number(masteryLevel) >= 1 && total === 0;
     const canNonPaper =
       !forcePaper &&
-      paperAttempts >= 1 &&
-      lastMode === "paper_photo" &&
-      (nonPaperAttempts + 1) / (total + 1) <= maxTypingRatio + 1e-9;
+      (seededEligible ||
+        (paperAttempts >= 1 &&
+          lastMode === "paper_photo" &&
+          (nonPaperAttempts + 1) / (total + 1) <= maxTypingRatio + 1e-9));
 
     if (canNonPaper) {
       return {
@@ -1389,6 +1391,18 @@
       };
     });
 
+    // Start Practice on Word #1 with a voice_spelling word whenever one is in the set
+    const firstVoiceIdx = items.findIndex(
+      (it) => it.input_policy && it.input_policy.recommended_mode === "voice_spelling"
+    );
+    if (firstVoiceIdx > 0) {
+      const [voiceFirst] = items.splice(firstVoiceIdx, 1);
+      items.unshift(voiceFirst);
+      items.forEach((it, idx) => {
+        it.position = idx + 1;
+      });
+    }
+
     return {
       total_words: items.length,
       default_input_mode: defaultInputMode,
@@ -1569,6 +1583,18 @@
         timeline_stats: stats,
       };
     });
+
+    // Start Target Practice on Word #1 with a voice_spelling word whenever one is in the set
+    const firstVoiceIdx = items.findIndex(
+      (it) => it.input_policy && it.input_policy.recommended_mode === "voice_spelling"
+    );
+    if (firstVoiceIdx > 0) {
+      const [voiceFirst] = items.splice(firstVoiceIdx, 1);
+      items.unshift(voiceFirst);
+      items.forEach((it, idx) => {
+        it.position = idx + 1;
+      });
+    }
 
     return {
       mode: "target_practice",

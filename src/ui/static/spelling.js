@@ -5332,7 +5332,19 @@
     [1, 2, 3].forEach((n) => {
       el(`teach-step-btn-${n}`).addEventListener("click", () => setTeachStep(n));
     });
-    el("btn-teach-to-step-2").addEventListener("click", () => setTeachStep(2));
+    el("btn-teach-to-step-2").addEventListener("click", () => {
+      setTeachStep(2);
+      if (
+        state.teach.step2Mode === "voice_spelling" &&
+        state.teach.wordData &&
+        getEnabledModalities().voice &&
+        navigator.mediaDevices &&
+        navigator.mediaDevices.getUserMedia &&
+        typeof MediaRecorder !== "undefined"
+      ) {
+        toggleVoiceRecording("teach-copy", state.teach.wordData, "guided_spell", handleTeachStep2VoiceEvaluated, true);
+      }
+    });
     el("btn-teach-back-1").addEventListener("click", () => setTeachStep(1));
     el("btn-teach-to-step-3").addEventListener("click", () => setTeachStep(3));
     el("btn-teach-back-2").addEventListener("click", () => setTeachStep(2));

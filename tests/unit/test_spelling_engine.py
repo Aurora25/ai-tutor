@@ -1181,18 +1181,20 @@ class LessonSelectionAndRepracticeScoreTests(unittest.TestCase):
         self.assertEqual(w10_unit["level_counts"][1], 1)
         self.assertTrue(len(w10_unit["sample_words"]) >= 5)
 
-        # Target Practice by unit_name returns all Week 10 words in exact teacher order, ignoring cooldowns
+        # Target Practice by unit_name returns all Week 10 words, ignoring cooldowns,
+        # and moves the first eligible voice_spelling word (seeded L1 'neck') to index 0
         q = build_target_practice_queue(
             all_words, progress_map, {}, unit_name=w10_unit["unit_name"], now=now
         )
         self.assertEqual(q["mode"], "target_practice")
         self.assertFalse(q["all_in_cooldown"])
         self.assertEqual(q["total_words"], w10_unit["total_words"])
-        self.assertEqual(q["items"][0]["word"], "sick")
-        self.assertEqual(q["items"][1]["word"], "neck")
-        # Level 4 word still enforces handwriting_only
-        self.assertTrue(q["items"][0]["input_policy"]["handwriting_only"])
-        self.assertEqual(q["items"][0]["input_policy"]["recommended_mode"], "paper_photo")
+        self.assertEqual(q["items"][0]["word"], "neck")
+        self.assertEqual(q["items"][0]["input_policy"]["recommended_mode"], "voice_spelling")
+        # Level 4 word ('sick') still enforces handwriting_only
+        sick_item = next(it for it in q["items"] if it["word"] == "sick")
+        self.assertTrue(sick_item["input_policy"]["handwriting_only"])
+        self.assertEqual(sick_item["input_policy"]["recommended_mode"], "paper_photo")
 
     def test_evaluate_spoken_spelling_mock_scenarios_and_rate_limit_error(self) -> None:
         bundle = load_curriculum(ROOT_DIR / "curriculum", grade_level=1)
@@ -1361,12 +1363,22 @@ class LessonSelectionAndRepracticeScoreTests(unittest.TestCase):
                 self.assertEqual(p["allowed_modes"], ["paper_photo"])
                 self.assertEqual(p["reason"], "level_4_5_handwriting_only")
 
-        # Level 0-3: first attempt (0 paper reps) MUST be paper_photo
-        p0 = determine_input_policy(1, [])
+        # Level 0: brand-new word (0 paper reps) MUST start with paper_photo
+        p0 = determine_input_policy(0, [])
         self.assertFalse(p0["handwriting_only"])
         self.assertFalse(p0["typing_allowed"])
         self.assertFalse(p0["voice_allowed"])
         self.assertEqual(p0["recommended_mode"], "paper_photo")
+
+        # Seeded Levels 1-3 (0 digital attempts yet) are eligible for a voice_spelling turn
+        for seeded_lvl in (1, 2, 3):
+            p_seeded = determine_input_policy(seeded_lvl, [])
+            self.assertFalse(p_seeded["handwriting_only"])
+            self.assertFalse(p_seeded["typing_allowed"])
+            self.assertTrue(p_seeded["voice_allowed"])
+            self.assertEqual(p_seeded["recommended_mode"], "voice_spelling")
+            self.assertEqual(p_seeded["allowed_modes"], ["paper_photo", "voice_spelling"])
+            self.assertEqual(p_seeded["reason"], "voice_turn_allowed")
 
         # After 1 paper rep: (0+1)/(1+1) = 0.50 > 0.40 -> still paper_photo
         p1 = determine_input_policy(1, [_att("paper_photo", 0.0)])
@@ -1439,9 +1451,23 @@ class LessonSelectionAndRepracticeScoreTests(unittest.TestCase):
         # Max round(6 * 0.35) = 2 vocal spelling items (<= 40%), 0 typing items
         self.assertLessEqual(len(voice_items), 2)
         self.assertGreaterEqual(len(voice_items), 1)
+        # Practice opens with a voice_spelling word at index 0 when eligible Level 1-3 words are present
+        self.assertEqual(q["items"][0]["input_policy"]["recommended_mode"], "voice_spelling")
         self.assertEqual([it for it in q["items"] if it["input_policy"]["recommended_mode"] == "typing"], [])
         # Level 4 & 5 items are NEVER assigned voice or typing
         for it in q["items"]:
+            if it["mastery_level"] >= 4:
+                self.assertTrue(it["input_policy"]["handwriting_only"])
+                self.assertFalse(it["input_policy"]["voice_allowed"])
+                self.assertEqual(it["input_policy"]["recommended_mode"], "paper_photo")
+
+        # Seeded Level 1-3 words (0 digital attempts) also start Practice with voice_spelling at index 0,
+        # while Level 4-5 stay strictly paper_photo only
+        q_seeded = build_practice_queue(words, progress_map, {}, config={"total_words": 6}, now=now)
+        self.assertEqual(len(q_seeded["items"]), 6)
+        self.assertEqual(q_seeded["items"][0]["input_policy"]["recommended_mode"], "voice_spelling")
+        self.assertLessEqual(q_seeded["items"][0]["mastery_level"], 3)
+        for it in q_seeded["items"]:
             if it["mastery_level"] >= 4:
                 self.assertTrue(it["input_policy"]["handwriting_only"])
                 self.assertFalse(it["input_policy"]["voice_allowed"])

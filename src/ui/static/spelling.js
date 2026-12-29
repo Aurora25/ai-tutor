@@ -3458,7 +3458,6 @@
     renderPhonicsChunks(el("teach-phonics-chunks"), wordObj);
     const hasSentence = Boolean(wordObj.example_sentence);
     el("btn-teach-sentence").classList.toggle("hidden", !hasSentence);
-    el("btn-teach-copy-sentence").classList.toggle("hidden", !hasSentence);
     el("btn-teach-recall-sentence").classList.toggle("hidden", !hasSentence);
     el("teach-example-sentence").textContent = hasSentence ? `"${wordObj.example_sentence}"` : "";
     el("teach-tip-text").textContent = wordObj.teaching_tip || "";
@@ -3493,9 +3492,7 @@
     el("teach-mnemonic-editor").classList.toggle("hidden", !(showWorkshop && !m.activeText));
     el("teach-mnemonic-save-status").textContent = "";
 
-    // Step 2: Spell Aloud (with typing fallback)
-    renderPhonicsChunks(el("teach-copy-chunks"), wordObj);
-    el("teach-copy-mnemonic-hint").textContent = m.activeText ? `💡 ${shortMnemonicCue(wordObj)}` : "";
+    // Step 1 combined See & Spell reset
     el("teach-copy-input").value = "";
     el("teach-copy-live-tiles").innerHTML = "";
     el("teach-copy-feedback").classList.add("hidden");
@@ -3532,52 +3529,64 @@
   }
 
   function setTeachStep(stepNum) {
-    state.teach.step = stepNum;
-    [1, 2, 3].forEach((n) => {
-      el(`teach-step-${n}`).classList.toggle("hidden", n !== stepNum);
-      const btn = el(`teach-step-btn-${n}`);
-      btn.classList.toggle("active", n === stepNum);
-      btn.classList.toggle("done", n < stepNum);
-    });
+    const normalizedStep = stepNum === 3 ? 3 : 1;
+    state.teach.step = normalizedStep;
+    el("teach-step-1").classList.toggle("hidden", normalizedStep !== 1);
+    el("teach-step-3").classList.toggle("hidden", normalizedStep !== 3);
+    const btn1 = el("teach-step-btn-1");
+    const btn3 = el("teach-step-btn-3");
+    if (btn1) {
+      btn1.classList.toggle("active", normalizedStep === 1);
+      btn1.classList.toggle("done", normalizedStep === 3);
+    }
+    if (btn3) {
+      btn3.classList.toggle("active", normalizedStep === 3);
+      btn3.classList.toggle("done", false);
+    }
 
     state.micFallbackActive = false;
     cancelAutoSpeak();
-    if (stepNum === 2) {
-      // Teach Step 2 (Spell Aloud): default to Voice Spelling if enabled, else Typing, else Paper!
+    if (normalizedStep === 1) {
+      // Combined Step 1 (See & Spell Aloud): default to Voice Spelling if enabled, else Typing, else Paper!
       closePaperSession("teach");
       closePaperSession("teach-copy");
       const mods = getEnabledModalities();
-      if (mods.voice && !state.geminiRateLimited) {
+      const noKeyFallback = isStandaloneNoKeyFallback();
+      if (mods.voice && !state.geminiRateLimited && !noKeyFallback) {
         state.teach.step2Mode = "voice_spelling";
-      } else if (mods.typing) {
+      } else if (mods.typing || noKeyFallback) {
         state.teach.step2Mode = "typing";
       } else {
         state.teach.step2Mode = "paper_photo";
       }
       const typingBtn = el("teach-copy-mode-typing");
-      if (typingBtn) typingBtn.disabled = !mods.typing;
+      if (typingBtn) typingBtn.disabled = !(mods.typing || noKeyFallback);
       syncTeachCopyModeUI();
       if (state.teach.step2Mode === "typing") {
         setTimeout(() => el("teach-copy-input").focus(), 50);
       } else if (state.teach.step2Mode === "paper_photo" && state.teach.wordData) {
         startPaperSession("teach-copy", state.teach.wordData, "guided_copy", handleTeachCopyPaperEvaluated);
       }
-    } else if (stepNum === 3) {
-      // Teach Step 3 (Write from Memory): default to Paper Photo if enabled, else Typing/Voice!
+      if (state.teach.wordData) {
+        scheduleAutoSpeak(state.teach.wordData, "btn-teach-speak");
+      }
+    } else {
+      // Step 2 (Write from Memory): default to Paper Photo if enabled, else Typing/Voice!
       closePaperSession("teach-copy");
       stopVoiceRecording(true);
       const mods = getEnabledModalities();
+      const noKeyFallback = isStandaloneNoKeyFallback();
       const lvl = Number((state.teach.wordData && state.teach.wordData.mastery_level) || 0);
-      const allowTyping = mods.typing && (isTypingOverrideEnabled() || state.geminiRateLimited || !mods.paper || lvl === 0);
+      const allowTyping = (mods.typing || noKeyFallback) && (isTypingOverrideEnabled() || state.geminiRateLimited || !mods.paper || lvl === 0 || noKeyFallback);
       const typingBtn = el("teach-mode-typing");
       if (typingBtn) {
         typingBtn.disabled = !allowTyping;
         typingBtn.title = allowTyping ? "Type on keyboard" : "Write on paper!";
       }
       const badge = el("teach-recall-mode-policy-badge");
-      if (mods.paper && !state.geminiRateLimited) {
+      if (mods.paper && !state.geminiRateLimited && !noKeyFallback) {
         state.teach.recallMode = "paper_photo";
-      } else if (mods.voice && !state.geminiRateLimited) {
+      } else if (mods.voice && !state.geminiRateLimited && !noKeyFallback) {
         state.teach.recallMode = "voice_spelling";
       } else {
         state.teach.recallMode = "typing";
@@ -3600,13 +3609,6 @@
       }
       if (state.teach.wordData) {
         scheduleAutoSpeak(state.teach.wordData, "btn-teach-recall-speak");
-      }
-    } else {
-      closePaperSession("teach");
-      closePaperSession("teach-copy");
-      stopVoiceRecording(true);
-      if (stepNum === 1 && state.teach.wordData) {
-        scheduleAutoSpeak(state.teach.wordData, "btn-teach-speak");
       }
     }
   }
@@ -5329,33 +5331,15 @@
     el("btn-lesson-go-practice").addEventListener("click", () => startPractice(false));
     el("btn-lesson-next-set").addEventListener("click", startTeachLesson);
 
-    [1, 2, 3].forEach((n) => {
+    [1, 3].forEach((n) => {
       el(`teach-step-btn-${n}`).addEventListener("click", () => setTeachStep(n));
     });
-    el("btn-teach-to-step-2").addEventListener("click", () => {
-      setTeachStep(2);
-      if (
-        state.teach.step2Mode === "voice_spelling" &&
-        state.teach.wordData &&
-        getEnabledModalities().voice &&
-        navigator.mediaDevices &&
-        navigator.mediaDevices.getUserMedia &&
-        typeof MediaRecorder !== "undefined"
-      ) {
-        toggleVoiceRecording("teach-copy", state.teach.wordData, "guided_spell", handleTeachStep2VoiceEvaluated, true);
-      }
-    });
-    el("btn-teach-back-1").addEventListener("click", () => setTeachStep(1));
     el("btn-teach-to-step-3").addEventListener("click", () => setTeachStep(3));
-    el("btn-teach-back-2").addEventListener("click", () => setTeachStep(2));
+    el("btn-teach-back-2").addEventListener("click", () => setTeachStep(1));
 
     el("btn-teach-speak").addEventListener("click", () => speakWord(state.teach.wordData, false, "btn-teach-speak"));
     el("btn-teach-slow").addEventListener("click", () => speakWord(state.teach.wordData, true, "btn-teach-slow"));
     el("btn-teach-sentence").addEventListener("click", () => speakSentence(state.teach.wordData));
-
-    el("btn-teach-copy-speak").addEventListener("click", () => speakWord(state.teach.wordData, false, "btn-teach-copy-speak"));
-    el("btn-teach-copy-slow").addEventListener("click", () => speakWord(state.teach.wordData, true, "btn-teach-copy-slow"));
-    el("btn-teach-copy-sentence").addEventListener("click", () => speakSentence(state.teach.wordData));
 
     el("btn-teach-recall-speak").addEventListener("click", () => speakWord(state.teach.wordData, false, "btn-teach-recall-speak"));
     el("btn-teach-recall-slow").addEventListener("click", () => speakWord(state.teach.wordData, true));

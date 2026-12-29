@@ -3767,14 +3767,12 @@
     stopReadAloudRecognition();
     if (normalizedStep === 1) {
       // Step 1 (Read It Out Loud): show phonics + mnemonic + free SpeechRecognition
+      // Do NOT auto-speak on Step 1 so the learner reads the word themselves first (🔊 Listen stays clickable as a hint)
       closePaperSession("teach");
       closePaperSession("teach-copy");
       stopVoiceRecording(true);
       setReadAloudStatus("");
       syncReadAloudAvailability();
-      if (state.teach.wordData) {
-        scheduleAutoSpeak(state.teach.wordData, "btn-teach-speak");
-      }
     } else if (normalizedStep === 2) {
       // Step 2 (Spell Aloud): default to Voice Spelling if enabled, else Typing, else Paper!
       closePaperSession("teach");

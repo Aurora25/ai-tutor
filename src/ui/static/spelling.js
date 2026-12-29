@@ -338,8 +338,10 @@
     state.parentPinValue = "";
     el("parent-gate-error").classList.add("hidden");
     renderPinDots();
+    if (document.activeElement && typeof document.activeElement.blur === "function") {
+      document.activeElement.blur();
+    }
     el("parent-gate-modal").classList.remove("hidden");
-    setTimeout(() => el("parent-pin-input").focus(), 40);
   }
 
   function closeParentGateModal() {
@@ -4917,6 +4919,20 @@
       if (e.target === el("parent-gate-modal")) closeParentGateModal();
     });
     el("parent-pin-input").addEventListener("input", (e) => setParentPinValue(e.target.value));
+    document.addEventListener("keydown", (e) => {
+      const modal = el("parent-gate-modal");
+      if (!modal || modal.classList.contains("hidden")) return;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        setParentPinValue(state.parentPinValue + e.key);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        setParentPinValue(state.parentPinValue.slice(0, -1));
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closeParentGateModal();
+      }
+    });
     el("pin-keypad").querySelectorAll(".pin-key").forEach((btn) => {
       btn.addEventListener("click", () => {
         const k = btn.dataset.key;

@@ -4981,7 +4981,19 @@
     document.addEventListener("click", (e) => {
       const pop = el("settings-popover");
       const btn = el("btn-settings-toggle");
-      if (!pop.classList.contains("hidden") && !pop.contains(e.target) && !btn.contains(e.target)) {
+      const gateModal = el("parent-gate-modal");
+      const byokBtn = el("btn-open-byok-settings");
+      const gateOpen = Boolean(gateModal && !gateModal.classList.contains("hidden"));
+      const insideGate = Boolean(gateModal && gateModal.contains(e.target));
+      const insideByokBtn = Boolean(byokBtn && byokBtn.contains(e.target));
+      if (
+        !pop.classList.contains("hidden") &&
+        !pop.contains(e.target) &&
+        !btn.contains(e.target) &&
+        !gateOpen &&
+        !insideGate &&
+        !insideByokBtn
+      ) {
         toggleSettingsPopover(false);
       }
       const pPop = el("profile-popover");
@@ -4991,11 +5003,19 @@
       }
     });
 
-    el("btn-open-byok-settings").addEventListener("click", () => {
+    el("btn-open-byok-settings").addEventListener("click", (e) => {
+      e.stopPropagation();
       toggleSettingsPopover(true);
       requestParentApproval(() => {
+        toggleSettingsPopover(true);
         setParentalControlsUnlocked(true);
-        setTimeout(() => el("settings-gemini-key").focus(), 40);
+        setTimeout(() => {
+          const inp = el("settings-gemini-key");
+          if (inp) {
+            inp.scrollIntoView({ block: "center" });
+            inp.focus();
+          }
+        }, 40);
       });
     });
     el("settings-gemini-key").addEventListener("change", (e) => {
@@ -5034,8 +5054,12 @@
     el("btn-save-unit-words").addEventListener("click", saveUnitEditorWords);
 
     // PIN-Protected Parental Controls Unlock & Per-Device Modality Toggles
-    el("btn-unlock-parent-controls").addEventListener("click", () => {
-      requestParentApproval(() => setParentalControlsUnlocked(true));
+    el("btn-unlock-parent-controls").addEventListener("click", (e) => {
+      e.stopPropagation();
+      requestParentApproval(() => {
+        toggleSettingsPopover(true);
+        setParentalControlsUnlocked(true);
+      });
     });
 
     const handleModalityToggle = (key, inputId) => {

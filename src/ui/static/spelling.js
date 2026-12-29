@@ -28,6 +28,7 @@
   const SEEN_UNIT_BRIEFINGS_STORAGE_KEY = "ai_tutor_seen_unit_briefings";
   const BYOK_GEMINI_KEY_STORAGE_KEY = "ai_tutor_byok_gemini_key";
   const HOME_BACKUP_URL_STORAGE_KEY = "ai_tutor_home_backup_url";
+  const SAVED_SESSION_STORAGE_KEY = "ai_tutor_saved_session_v1";
 
   const state = {
     gradeLevel: 1,
@@ -342,6 +343,169 @@
     state.parentPinValue = "";
   }
 
+  function pushAppHistoryState(payload) {
+    try {
+      if (window.history && typeof window.history.pushState === "function") {
+        window.history.pushState(Object.assign({ spellingApp: true }, payload || {}), "");
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  function getSavedSessionsMap() {
+    try {
+      const raw = window.localStorage.getItem(SAVED_SESSION_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return {};
+  }
+
+  function activeSessionProfileKey() {
+    return state.activeProfileId || (state.profiles[0] && state.profiles[0].profile_id) || "default";
+  }
+
+  function getSavedSessionForActiveProfile() {
+    const map = getSavedSessionsMap();
+    const snap = map[activeSessionProfileKey()];
+    if (!snap || typeof snap !== "object") return null;
+    if (snap.kind === "practice" || snap.kind === "target_practice") {
+      if (!Array.isArray(snap.items) || !snap.items.length || Number(snap.idx || 0) >= snap.items.length) {
+        return null;
+      }
+    }
+    return snap;
+  }
+
+  function writeSavedSessionSnapshot(snapshot) {
+    if (!snapshot) return;
+    try {
+      const map = getSavedSessionsMap();
+      const pid = snapshot.profileId || activeSessionProfileKey();
+      map[pid] = Object.assign({}, snapshot, { profileId: pid, savedAt: Date.now() });
+      window.localStorage.setItem(SAVED_SESSION_STORAGE_KEY, JSON.stringify(map));
+    } catch {
+      // ignore
+    }
+  }
+
+  function clearSavedSessionSnapshot() {
+    try {
+      const map = getSavedSessionsMap();
+      delete map[activeSessionProfileKey()];
+      window.localStorage.setItem(SAVED_SESSION_STORAGE_KEY, JSON.stringify(map));
+    } catch {
+      // ignore
+    }
+    renderHomeResumeCard();
+  }
+
+  function saveCurrentSessionSnapshot() {
+    const pid = activeSessionProfileKey();
+    if (state.activeView === "practice") {
+      const items = state.warmup.items || [];
+      const idx = Number(state.warmup.index || 0);
+      const summaryVisible = !el("warmup-summary").classList.contains("hidden");
+      if (!summaryVisible && items.length > 0 && idx < items.length) {
+        writeSavedSessionSnapshot({
+          profileId: pid,
+          kind: state.warmup.mode === "target" ? "target_practice" : "practice",
+          unitName: state.warmup.targetUnitName || null,
+          warmupId: state.warmup.id || null,
+          items,
+          idx,
+          total: items.length,
+          results: state.warmup.results || [],
+          sessionTokensEarned: state.sessionTokensEarned || 0,
+          sessionLevelUps: state.sessionLevelUps || 0,
+        });
+      }
+    } else if (state.activeView === "teach") {
+      const completeVisible = !el("teach-lesson-complete").classList.contains("hidden");
+      const allStartedVisible = !el("teach-all-started-card").classList.contains("hidden");
+      if (!completeVisible && !allStartedVisible && state.teach.lessonMode && state.teach.lesson && state.teach.wordId) {
+        const allIds = state.teach.lesson.word_ids || [];
+        const completedCount = state.teach.completedIds ? state.teach.completedIds.size : 0;
+        const currentPos = Math.min(allIds.length || 10, completedCount + 1);
+        writeSavedSessionSnapshot({
+          profileId: pid,
+          kind: "teach",
+          unitName: (state.teach.wordData && state.teach.wordData.unit_name) || null,
+          items: allIds,
+          idx: Math.max(0, currentPos - 1),
+          total: allIds.length || 10,
+          teachWordId: state.teach.wordId,
+          lessonNumber: state.teach.lesson.lesson_number || 1,
+          results: [],
+          sessionTokensEarned: state.sessionTokensEarned || 0,
+          sessionLevelUps: state.sessionLevelUps || 0,
+        });
+      }
+    }
+  }
+
+  function renderHomeResumeCard() {
+    const card = el("home-resume-card");
+    const sub = el("home-resume-subtitle");
+    if (!card || !sub) return;
+    const snap = getSavedSessionForActiveProfile();
+    if (!snap) {
+      card.classList.add("hidden");
+      return;
+    }
+    const wordNum = Number(snap.idx || 0) + 1;
+    const total = Number(snap.total || (snap.items && snap.items.length) || 12);
+    if (snap.kind === "target_practice") {
+      const uLabel = snap.unitName ? ` (${snap.unitName})` : "";
+      sub.textContent = `▶ Resume Target Practice${uLabel} · Word ${wordNum} of ${total}`;
+    } else if (snap.kind === "teach") {
+      sub.textContent = `▶ Resume Teach Lesson · Word ${wordNum} of ${total}`;
+    } else {
+      sub.textContent = `▶ Resume Daily Practice · Word ${wordNum} of ${total}`;
+    }
+    card.classList.remove("hidden");
+  }
+
+  async function resumeSavedSession() {
+    const snap = getSavedSessionForActiveProfile();
+    if (!snap) {
+      renderHomeResumeCard();
+      return;
+    }
+    if (snap.kind === "teach") {
+      const savedTokens = Number(snap.sessionTokensEarned || 0);
+      const savedLvls = Number(snap.sessionLevelUps || 0);
+      await startTeachLesson();
+      state.sessionTokensEarned = savedTokens;
+      state.sessionLevelUps = savedLvls;
+      renderHudTreasure();
+      return;
+    }
+
+    state.warmup.mode = snap.kind === "target_practice" ? "target" : "daily";
+    state.warmup.targetUnitName = snap.unitName || null;
+    state.warmup.id = snap.warmupId || null;
+    state.warmup.items = Array.isArray(snap.items) ? snap.items : [];
+    state.warmup.index = Math.max(0, Math.min(Number(snap.idx || 0), Math.max(0, state.warmup.items.length - 1)));
+    state.warmup.results = Array.isArray(snap.results) ? snap.results : [];
+    state.warmup.tokensEarned = Number(snap.sessionTokensEarned || 0);
+    state.warmup.levelUps = Number(snap.sessionLevelUps || 0);
+    state.sessionTokensEarned = Number(snap.sessionTokensEarned || 0);
+    state.sessionLevelUps = Number(snap.sessionLevelUps || 0);
+
+    showView("practice");
+    if (!state.warmup.items.length) {
+      clearSavedSessionSnapshot();
+      return;
+    }
+    renderWarmupWord();
+  }
+
   // ============================================================
   // IN-APP 2x AUTO-ZOOM CAMERA VIEWFINDER (WITH NATIVE FALLBACK)
   // ============================================================
@@ -447,6 +611,7 @@
     }
 
     modal.classList.remove("hidden");
+    pushAppHistoryState({ overlay: "camera" });
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
@@ -792,7 +957,11 @@
     const doneBtn = el("btn-voice-focus-done");
     const wordDisp = el("voice-focus-word-display");
     if (!ov) return;
+    const wasHidden = ov.classList.contains("hidden");
     ov.classList.remove("hidden");
+    if (wasHidden && phase === "recording") {
+      pushAppHistoryState({ overlay: "voice" });
+    }
     const isRec = phase === "recording";
     orb.classList.toggle("is-recording", isRec);
     promptEl.textContent = isRec ? "Spell it out loud..." : "🎧 Listening...";
@@ -2077,7 +2246,10 @@
   // ============================================================
   // VIEW NAVIGATION
   // ============================================================
-  function showView(viewName) {
+  function showView(viewName, options = {}) {
+    if (state.activeView === "practice" || state.activeView === "teach") {
+      if (viewName !== state.activeView) saveCurrentSessionSnapshot();
+    }
     clearBeatTimers();
     cancelAutoSpeak();
     clearSpeakingHighlight();
@@ -2092,7 +2264,11 @@
       closePaperSession("teach-copy");
     }
 
+    const prevView = state.activeView;
     state.activeView = viewName;
+    if (!options.fromPopstate && viewName !== "home" && viewName !== prevView) {
+      pushAppHistoryState({ view: viewName });
+    }
     renderHudTreasure();
     el("view-home").classList.toggle("hidden", viewName !== "home");
     el("view-target-units").classList.toggle("hidden", viewName !== "target");
@@ -2109,6 +2285,7 @@
     el("btn-back-home").classList.toggle("hidden", viewName === "home");
 
     if (viewName === "home") {
+      renderHomeResumeCard();
       loadHome();
     } else if (viewName === "target") {
       loadTargetUnits();
@@ -3168,6 +3345,7 @@
       startPaperSession("warmup", fullWord, "practice", handleWarmupPaperEvaluated);
     }
     scheduleAutoSpeak(fullWord, "btn-warmup-speak");
+    saveCurrentSessionSnapshot();
   }
 
   function syncWarmupInputModeUI() {
@@ -3257,6 +3435,7 @@
       state.sessionLevelUps += 1;
     }
     renderHudTreasure();
+    saveCurrentSessionSnapshot();
 
     const prevRec = state.warmup.results[state.warmup.index];
     state.warmup.results[state.warmup.index] = {
@@ -3484,6 +3663,7 @@
     el("warmup-empty").classList.add("hidden");
     el("practice-cooldown-card").classList.add("hidden");
     el("warmup-summary").classList.remove("hidden");
+    clearSavedSessionSnapshot();
 
     const total = state.warmup.results.length;
     const correctCount = state.warmup.results.filter((r) => r.is_correct).length;
@@ -3577,6 +3757,7 @@
     el("teach-lesson-bar").classList.add("hidden");
     el("teach-active-wrap").classList.add("hidden");
     el("teach-lesson-complete").classList.remove("hidden");
+    clearSavedSessionSnapshot();
 
     el("lesson-complete-title").textContent = `Lesson ${lesson.lesson_number || 1} Complete!`;
     const grid = el("lesson-placements-grid");
@@ -3656,6 +3837,7 @@
     state.teach.wordData = wordObj;
     updateCardWordLevelBadge(wordObj, false);
     renderLessonProgressBar();
+    saveCurrentSessionSnapshot();
 
     const teachTipBtn = el("btn-teach-parent-tip");
     if (teachTipBtn) {
@@ -5121,6 +5303,46 @@
     el("btn-home-target").addEventListener("click", () => showView("target"));
     el("btn-home-ladder").addEventListener("click", () => showView("ladder"));
     el("btn-home-guide").addEventListener("click", () => showView("guide"));
+    el("btn-home-resume").addEventListener("click", resumeSavedSession);
+    el("btn-home-resume-discard").addEventListener("click", clearSavedSessionSnapshot);
+
+    // Android Edge-Swipe Back Gesture Guard (popstate)
+    window.addEventListener("popstate", () => {
+      const camModal = el("camera-viewfinder-modal");
+      if (camModal && !camModal.classList.contains("hidden")) {
+        closeInAppCamera();
+        return;
+      }
+      const voiceOv = el("voice-focus-overlay");
+      if (voiceOv && !voiceOv.classList.contains("hidden")) {
+        stopVoiceRecording(true);
+        return;
+      }
+      const modalClosers = [
+        ["parent-gate-modal", closeParentGateModal],
+        ["treasure-history-modal", closeTreasureModal],
+        ["parent-unit-briefing-modal", closeUnitBriefingModal],
+        ["unit-editor-modal", closeUnitEditorModal],
+        ["add-word-modal", closeAddModal],
+        ["add-profile-modal", closeAddProfileModal],
+        ["levelup-overlay", closeCelebrationModal],
+      ];
+      for (const [id, closeFn] of modalClosers) {
+        const node = el(id);
+        if (node && !node.classList.contains("hidden")) {
+          closeFn();
+          return;
+        }
+      }
+      const drawer = el("word-drawer");
+      if (drawer && !drawer.classList.contains("hidden")) {
+        closeWordDrawer();
+        return;
+      }
+      if (state.activeView !== "home") {
+        showView("home", { fromPopstate: true });
+      }
+    });
     el("btn-settings-guide").addEventListener("click", () => {
       el("settings-popover").classList.add("hidden");
       setParentalControlsUnlocked(false);
@@ -5793,6 +6015,13 @@
   }
 
   async function init() {
+    try {
+      if (window.history && typeof window.history.replaceState === "function") {
+        window.history.replaceState({ spellingApp: true, view: "home" }, "");
+      }
+    } catch {
+      // ignore
+    }
     initVoices();
     initTypingOverridePref();
     initResponsiveQrDetails();
@@ -5805,7 +6034,7 @@
     await Promise.all([loadWords(), loadHome()]);
     updateByokWelcomeBanner();
     syncModeToggleGroupVisibility();
-    showView("home");
+    showView("home", { fromPopstate: true });
   }
 
   init().catch((err) => {

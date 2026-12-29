@@ -3652,3 +3652,40 @@ summary {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================
+   HOME RESUME LAST SESSION CARD
+   ============================================================ */
+.home-resume-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #ECFDF5 0%, #EFF6FF 100%);
+  border: 2px solid #6EE7B7;
+  box-shadow: 0 6px 18px rgba(16, 185, 129, 0.14);
+}
+
+.home-resume-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-resume-kicker {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #047857;
+}
+
+.home-resume-subtitle {
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: var(--text-primary);
+}

@@ -92,6 +92,34 @@ class StandalonePwaParityAndBuildTests(unittest.TestCase):
 
         sw_js = (STANDALONE_DIR / "sw.js").read_text(encoding="utf-8")
         self.assertIn("curriculum.json", sw_js)
+        self.assertIn("spelling-studio-pwa-v5", sw_js)
+
+        # Standalone /api/bootstrap must set vision.default_mode so UI never gets stuck on mock
+        bootstrap_vision_match = re.search(
+            r"vision\s*:\s*\{[^}]*default_mode\s*:",
+            adapter_js,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(
+            bootstrap_vision_match,
+            "local_api_adapter.js /api/bootstrap must set default_mode inside vision",
+        )
+
+        # spelling.html must list value="gemini" as the first option in #vision-mode-select
+        spelling_html = (ROOT_DIR / "src" / "ui" / "static" / "spelling.html").read_text(encoding="utf-8")
+        select_match = re.search(
+            r'<select[^>]*id=["\']vision-mode-select["\'][^>]*>(.*?)</select>',
+            spelling_html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(select_match, "Missing #vision-mode-select in spelling.html")
+        first_opt = re.search(r'<option[^>]*value=["\']([^"\']+)["\']', select_match.group(1))
+        self.assertIsNotNone(first_opt, "No <option> found in #vision-mode-select")
+        self.assertEqual(
+            first_opt.group(1),
+            "gemini",
+            "First option in #vision-mode-select must be 'gemini'",
+        )
 
     @unittest.skipUnless(shutil.which("node"), "Node.js not installed in this environment")
     def test_node_runtime_parity_with_python_spelling_engine(self) -> None:
@@ -190,6 +218,7 @@ class StandalonePwaParityAndBuildTests(unittest.TestCase):
             self.assertGreaterEqual(len(drills), 9)
             self.assertEqual(len(curriculum["tiers"]), 6)
             self.assertIn("curriculum.json", sw_js)
+            self.assertIn("spelling-studio-pwa-v5", sw_js)
 
             # 5. Privacy guarantee: zero case-insensitive occurrences of personal name in public PWA bundle
             for check_file in [

@@ -58,6 +58,7 @@
     sessionTokensEarned: 0,
     sessionLevelUps: 0,
     editingUnitObj: null,
+    userExplicitlySelectedMock: false,
     cooldownTimer: null,
     celebrationOnClose: null,
     parentGateCallback: null,
@@ -688,7 +689,7 @@
         form.append("audio", blob, "spelling.webm");
         form.append("word_id", wordObj.word_id);
         form.append("context", context);
-        const mode = selectedVisionMode();
+        const mode = effectiveVisionMode();
         const modelOverride = selectedVisionModel();
         form.append("mode", mode);
         if (modelOverride) form.append("model", modelOverride);
@@ -1607,6 +1608,13 @@
     }
   }
 
+  function effectiveVisionMode() {
+    if (isStandaloneMode() && getByokGeminiKey() && !state.userExplicitlySelectedMock) {
+      return "gemini";
+    }
+    return selectedVisionMode();
+  }
+
   function syncVisionControls() {
     const mode = selectedVisionMode();
     el("ollama-model-select").classList.toggle("hidden", mode !== "local_ollama");
@@ -1632,7 +1640,13 @@
         el("warmup-base-url").value = urls[0] || window.location.origin;
 
         const vision = data.vision || data.evaluator || {};
-        if (vision.default_mode) el("vision-mode-select").value = vision.default_mode;
+        const resolvedMode =
+          vision.default_mode || vision.mode || (data.evaluator && data.evaluator.default_mode);
+        if (isStandaloneMode() && getByokGeminiKey()) {
+          el("vision-mode-select").value = "gemini";
+        } else if (resolvedMode) {
+          el("vision-mode-select").value = resolvedMode;
+        }
         if (vision.model_name) {
           const gemSel = el("gemini-model-select");
           if (![...gemSel.options].some((o) => o.value === vision.model_name)) {
@@ -2744,7 +2758,7 @@
     // Avoid duplicate "Checking your writing... Live" banner when using direct photo button
     if (qrStatusEl) qrStatusEl.classList.add("hidden");
 
-    const mode = selectedVisionMode();
+    const mode = effectiveVisionMode();
     const modelOverride = selectedVisionModel();
     const mockScenario = (el("mock-scenario-select") && el("mock-scenario-select").value) || "auto";
 
@@ -4815,8 +4829,14 @@
     const key = (el("settings-gemini-key").value || "").trim();
     const statusEl = el("gemini-key-status");
     try {
-      if (key) window.localStorage.setItem(BYOK_GEMINI_KEY_STORAGE_KEY, key);
-      else window.localStorage.removeItem(BYOK_GEMINI_KEY_STORAGE_KEY);
+      if (key) {
+        window.localStorage.setItem(BYOK_GEMINI_KEY_STORAGE_KEY, key);
+        state.userExplicitlySelectedMock = false;
+        el("vision-mode-select").value = "gemini";
+        syncVisionControls();
+      } else {
+        window.localStorage.removeItem(BYOK_GEMINI_KEY_STORAGE_KEY);
+      }
     } catch {
       // ignore
     }
@@ -5034,16 +5054,23 @@
         }, 40);
       });
     });
-    el("settings-gemini-key").addEventListener("change", (e) => {
-      const val = (e.target.value || "").trim();
+    const handleGeminiKeySave = (val) => {
+      const cleaned = String(val || "").trim();
       try {
-        if (val) window.localStorage.setItem(BYOK_GEMINI_KEY_STORAGE_KEY, val);
+        if (cleaned) window.localStorage.setItem(BYOK_GEMINI_KEY_STORAGE_KEY, cleaned);
         else window.localStorage.removeItem(BYOK_GEMINI_KEY_STORAGE_KEY);
       } catch {
         // ignore
       }
+      if (cleaned) {
+        state.userExplicitlySelectedMock = false;
+        el("vision-mode-select").value = "gemini";
+        syncVisionControls();
+      }
       updateByokWelcomeBanner();
-    });
+    };
+    el("settings-gemini-key").addEventListener("input", (e) => handleGeminiKeySave(e.target.value));
+    el("settings-gemini-key").addEventListener("change", (e) => handleGeminiKeySave(e.target.value));
     el("btn-test-gemini-key").addEventListener("click", testByokGeminiKey);
     el("btn-export-backup").addEventListener("click", exportProgressBackup);
     el("input-import-backup").addEventListener("change", (e) => {
@@ -5125,7 +5152,10 @@
       setTimeout(() => el("teach-recall-input").focus(), 40);
     });
 
-    el("vision-mode-select").addEventListener("change", syncVisionControls);
+    el("vision-mode-select").addEventListener("change", () => {
+      state.userExplicitlySelectedMock = selectedVisionMode() === "mock";
+      syncVisionControls();
+    });
     el("warmup-count-select").addEventListener("change", () => {
       if (state.homeData) renderHomeCards(state.homeData);
     });

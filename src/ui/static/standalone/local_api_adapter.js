@@ -294,13 +294,15 @@
     const wordMeta = findWord(words, wordId);
     if (!wordMeta) return { ok: false, status: 404, error: `Word '${wordId}' not found` };
 
+    const resolvedMode =
+      !mode || mode === "auto" ? (Gemini.hasApiKey() ? "gemini" : "mock") : mode;
     const gRes = await Gemini.evaluatePaperPhoto({
       imageBlob,
       targetWord: wordMeta.word,
       watchReversals: wordMeta.watch_reversals || [],
       drillsByChar: getDrillsByChar(),
       model,
-      mode,
+      mode: resolvedMode,
       mockScenario,
     });
 
@@ -412,12 +414,14 @@
       };
     }
 
+    const resolvedMode =
+      !mode || mode === "auto" ? (Gemini.hasApiKey() ? "gemini" : "mock") : mode;
     const gRes = await Gemini.evaluateSpokenSpelling({
       audioBlob,
       mimeType,
       targetWord: wordMeta.word,
       model,
-      mode,
+      mode: resolvedMode,
       mockScenario,
     });
     if (!gRes.ok) {
@@ -556,6 +560,7 @@
         theme: (curriculumCache && curriculumCache.theme) || DEFAULT_THEME,
         vision: {
           mode: Gemini.hasApiKey() ? "gemini" : "mock",
+          default_mode: Gemini.hasApiKey() ? "gemini" : "mock",
           gemini_configured: Gemini.hasApiKey(),
           gemini_model: Gemini.DEFAULT_MODEL,
           ollama_available: false,

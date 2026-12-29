@@ -107,8 +107,8 @@
     }
     const found = await db.getProfile(String(requested));
     if (!found) {
-      // Fallback gracefully if stale 'niklas' is in localStorage on a fresh friend phone
-      if (String(requested) === "niklas" && profiles.length > 0) {
+      // Fall back gracefully to the first local profile if a stale header ID was cached
+      if (profiles.length > 0 && !(bodyObj && bodyObj.profile_id) && !(queryParams && queryParams.get("profile_id"))) {
         return { ok: true, profile: profiles[0] };
       }
       return { ok: false, error: `Unknown profile_id '${requested}'` };

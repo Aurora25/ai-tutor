@@ -126,8 +126,8 @@
         const tx = this._db.transaction("profiles", "readwrite");
         tx.objectStore("profiles").put({
           profile_id: DEFAULT_PROFILE_ID,
-          display_name: "Child",
-          avatar: "🦁",
+          display_name: "Learner",
+          avatar: "🦊",
           grade_level: 1,
           created_at: nowSec(),
         });
@@ -141,11 +141,11 @@
       const db = await this.open();
       const tx = db.transaction("profiles", "readonly");
       const all = await reqToPromise(tx.objectStore("profiles").getAll());
-      all.sort((a, b) => {
-        if (a.profile_id === "niklas" && b.profile_id !== "niklas") return -1;
-        if (b.profile_id === "niklas" && a.profile_id !== "niklas") return 1;
-        return Number(a.created_at || 0) - Number(b.created_at || 0);
-      });
+      all.sort(
+        (a, b) =>
+          Number(a.created_at || 0) - Number(b.created_at || 0) ||
+          String(a.profile_id || "").localeCompare(String(b.profile_id || ""))
+      );
       return all;
     }
 
@@ -706,12 +706,15 @@
         "readwrite"
       );
 
+      const fallbackPid =
+        (profiles[0] && profiles[0].profile_id) || DEFAULT_PROFILE_ID;
+
       for (const p of profiles) {
         if (!p || !p.profile_id) continue;
         tx.objectStore("profiles").put(
           Object.assign(
             {
-              avatar: "🦁",
+              avatar: "🦊",
               grade_level: 1,
               created_at: nowSec(),
             },
@@ -723,7 +726,7 @@
       for (const wp of wordProgress) {
         if (!wp || !wp.word) continue;
         const wk = normalizeWordKey(wp.word_key || wp.word);
-        const pid = String(wp.profile_id || "niklas");
+        const pid = String(wp.profile_id || fallbackPid);
         tx.objectStore("word_progress").put(
           Object.assign({}, wp, {
             profile_id: pid,
@@ -739,7 +742,7 @@
         const wk = normalizeWordKey(a.word_key || a.word);
         tx.objectStore("attempts").put(
           Object.assign({}, a, {
-            profile_id: String(a.profile_id || "niklas"),
+            profile_id: String(a.profile_id || fallbackPid),
             word_key: wk,
           })
         );
@@ -749,7 +752,7 @@
         if (!l || !l.lesson_id) continue;
         tx.objectStore("lessons").put(
           Object.assign({}, l, {
-            profile_id: String(l.profile_id || "niklas"),
+            profile_id: String(l.profile_id || fallbackPid),
           })
         );
       }
@@ -770,7 +773,7 @@
         if (!r || !r.redemption_id) continue;
         tx.objectStore("redemptions").put(
           Object.assign({}, r, {
-            profile_id: String(r.profile_id || "niklas"),
+            profile_id: String(r.profile_id || fallbackPid),
           })
         );
       }
@@ -786,26 +789,34 @@
 
       await txDone(tx);
 
-      // Remove placeholder 'default' profile if it has 0 progress and a real profile was imported
-      if (profiles.some((p) => p.profile_id !== DEFAULT_PROFILE_ID)) {
+      // Remove empty placeholder 'default' profile if it has 0 progress and 0 attempts
+      const importedNonDefault = profiles.filter((p) => p && p.profile_id && p.profile_id !== DEFAULT_PROFILE_ID);
+      if (importedNonDefault.length > 0) {
         const defProg = await this.listProgressArray(DEFAULT_PROFILE_ID);
-        if (defProg.length === 0) {
+        const defAttMap = await this.listAllAttempts(DEFAULT_PROFILE_ID, 1);
+        const defAttCount = Object.keys(defAttMap).length;
+        if (defProg.length === 0 && defAttCount === 0) {
           const delTx = db.transaction("profiles", "readwrite");
           delTx.objectStore("profiles").delete(DEFAULT_PROFILE_ID);
           await txDone(delTx);
         }
       }
 
+      const activeProfileId =
+        (importedNonDefault[0] && importedNonDefault[0].profile_id) ||
+        (profiles[0] && profiles[0].profile_id) ||
+        DEFAULT_PROFILE_ID;
+
       await this.setMeta("last_import_at", new Date().toISOString());
       return {
+        ok: true,
+        active_profile_id: activeProfileId,
+        recommended_profile_id: activeProfileId,
         imported_profiles: profiles.length,
         imported_progress: wordProgress.length,
         imported_attempts: attempts.length,
         imported_lessons: lessons.length,
         imported_redemptions: redemptions.length,
-        recommended_profile_id:
-          (profiles.find((p) => p.profile_id === "niklas") || profiles[0] || {}).profile_id ||
-          DEFAULT_PROFILE_ID,
       };
     }
   }

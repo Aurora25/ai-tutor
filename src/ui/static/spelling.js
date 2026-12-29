@@ -31,8 +31,8 @@
 
   const state = {
     gradeLevel: 1,
-    profiles: [{ profile_id: "niklas", display_name: "Niklas", avatar: "🦁", grade_level: 1 }],
-    activeProfileId: "niklas",
+    profiles: [{ profile_id: "default", display_name: "Learner", avatar: "🦊", grade_level: 1 }],
+    activeProfileId: null,
     selectedNewAvatar: "🦊",
     tiers: DEFAULT_TIERS,
     summary: {
@@ -159,8 +159,9 @@
   }
 
   function spellingFetch(url, options = {}) {
+    const pid = state.activeProfileId || (state.profiles[0] && state.profiles[0].profile_id) || "default";
     const headers = Object.assign(
-      { "X-Profile-Id": state.activeProfileId || "niklas" },
+      { "X-Profile-Id": pid },
       options.headers || {}
     );
     const merged = Object.assign({}, options, { headers });
@@ -842,14 +843,14 @@
   function getActiveProfile() {
     return (
       state.profiles.find((p) => p.profile_id === state.activeProfileId) ||
-      state.profiles[0] || { profile_id: "niklas", display_name: "Niklas", avatar: "🦁" }
+      state.profiles[0] || { profile_id: "default", display_name: "Learner", avatar: "🦊" }
     );
   }
 
   function renderProfileHud() {
     const prof = getActiveProfile();
-    el("hud-profile-avatar").textContent = prof.avatar || "🦁";
-    el("hud-profile-name").textContent = prof.display_name || "Niklas";
+    el("hud-profile-avatar").textContent = prof.avatar || "🦊";
+    el("hud-profile-name").textContent = prof.display_name || "Learner";
 
     const listEl = el("profile-list");
     listEl.innerHTML = "";
@@ -882,18 +883,20 @@
     }
 
     try {
-      const resp = await fetch("/api/spelling/profiles");
+      const resp = await spellingFetch("/api/spelling/profiles");
       if (resp.ok) {
         const data = await resp.json();
         if (Array.isArray(data.profiles) && data.profiles.length) {
           state.profiles = data.profiles;
         }
-        const defaultId = data.default_profile_id || "niklas";
+        const firstId = (state.profiles[0] && state.profiles[0].profile_id) || "default";
+        const defaultId = data.default_profile_id || firstId;
         const hasSaved = savedId && state.profiles.some((p) => p.profile_id === savedId);
         state.activeProfileId = hasSaved ? savedId : defaultId;
       }
     } catch {
-      state.activeProfileId = savedId || "niklas";
+      const firstId = (state.profiles[0] && state.profiles[0].profile_id) || "default";
+      state.activeProfileId = savedId || firstId;
     }
     renderProfileHud();
   }
@@ -947,7 +950,7 @@
     status.textContent = "Creating...";
     el("btn-submit-profile").disabled = true;
     try {
-      const resp = await fetch("/api/spelling/profiles", {
+      const resp = await spellingFetch("/api/spelling/profiles", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1613,7 +1616,7 @@
   async function loadBootstrap() {
     let loaded = false;
     try {
-      const resp = await fetch("/api/bootstrap");
+      const resp = await spellingFetch("/api/bootstrap");
       if (resp.ok) {
         const data = await resp.json();
         loaded = true;
@@ -1926,7 +1929,7 @@
   }
 
   function unitBriefingStorageKey(unitName) {
-    return `${state.activeProfileId || "niklas"}::${String(unitName || "").trim()}`;
+    return `${state.activeProfileId || "default"}::${String(unitName || "").trim()}`;
   }
 
   function hasSeenUnitBriefing(unitName) {
@@ -2756,7 +2759,7 @@
           mode,
           model: modelOverride,
           mockScenario,
-          profileId: state.activeProfileId || "niklas",
+          profileId: state.activeProfileId || "default",
         });
         if (data && data.rateLimited) {
           respStatus = 429;
@@ -4745,6 +4748,14 @@
       });
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) throw new Error(data.error || "Import failed");
+      if (data && data.active_profile_id) {
+        state.activeProfileId = data.active_profile_id;
+        try {
+          window.localStorage.setItem(PROFILE_STORAGE_KEY, data.active_profile_id);
+        } catch {
+          // ignore
+        }
+      }
       await loadProfiles();
       await Promise.all([loadWords(), loadHome()]);
       if (statusEl) {
@@ -4778,13 +4789,13 @@
     try {
       let data;
       if (isStandaloneMode() && typeof window.LocalApiAdapter.syncBackupToHomeServer === "function") {
-        data = await window.LocalApiAdapter.syncBackupToHomeServer(rawUrl, state.activeProfileId || "niklas");
+        data = await window.LocalApiAdapter.syncBackupToHomeServer(rawUrl, state.activeProfileId || "default");
       } else {
         const expResp = await spellingFetch(isStandaloneMode() ? "/api/spelling/backup/export" : "/api/spelling/export?all_profiles=1");
         const backup = await expResp.json();
         const syncResp = await fetch(`${rawUrl}/api/spelling/backup/sync`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-Profile-Id": state.activeProfileId || "niklas" },
+          headers: { "Content-Type": "application/json", "X-Profile-Id": state.activeProfileId || "default" },
           body: JSON.stringify(backup),
         });
         data = await syncResp.json();
@@ -4965,6 +4976,8 @@
       toggleProfilePopover(false);
       toggleSettingsPopover();
     });
+    el("btn-settings-close").addEventListener("click", () => toggleSettingsPopover(false));
+    el("btn-profile-close").addEventListener("click", () => toggleProfilePopover(false));
     document.addEventListener("click", (e) => {
       const pop = el("settings-popover");
       const btn = el("btn-settings-toggle");

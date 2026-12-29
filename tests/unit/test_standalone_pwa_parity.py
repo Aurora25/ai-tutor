@@ -191,6 +191,16 @@ class StandalonePwaParityAndBuildTests(unittest.TestCase):
             self.assertEqual(len(curriculum["tiers"]), 6)
             self.assertIn("curriculum.json", sw_js)
 
+            # 5. Privacy guarantee: zero case-insensitive occurrences of personal name in public PWA bundle
+            for check_file in [
+                out_dir / "index.html",
+                out_dir / "curriculum.json",
+                out_dir / "static" / "spelling.js",
+                *(out_dir / "static" / "standalone").glob("*.js"),
+            ]:
+                content_lower = check_file.read_text(encoding="utf-8").lower()
+                self.assertNotIn("niklas", content_lower, f"Personal name leaked into {check_file.name}")
+
 
 if __name__ == "__main__":
     unittest.main()

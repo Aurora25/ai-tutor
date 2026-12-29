@@ -35,6 +35,26 @@ CORE_STATIC_FILES = [
 ]
 
 
+def _scrub_private_text(value: str) -> str:
+    """Replace personal child-name strings in public standalone curriculum exports."""
+    out = value.replace("Niklas Box Extra", "Bonus / Extra Words")
+    out = out.replace("niklas_box_drive", "grade1_core")
+    out = re.sub(r"Niklas's personal (word|spelling) box", r"personal \1 box", out, flags=re.IGNORECASE)
+    out = re.sub(r"\bNiklas's\b", "the learner's", out, flags=re.IGNORECASE)
+    out = re.sub(r"\bNiklas\b", "Learner", out, flags=re.IGNORECASE)
+    return out
+
+
+def _scrub_value(obj):
+    if isinstance(obj, str):
+        return _scrub_private_text(obj)
+    if isinstance(obj, list):
+        return [_scrub_value(item) for item in obj]
+    if isinstance(obj, dict):
+        return {_scrub_private_text(str(k)): _scrub_value(v) for k, v in obj.items()}
+    return obj
+
+
 def build_curriculum_bundle(root_dir: Path, grade_level: int = 1) -> dict:
     """Combine Grade 1 spelling words, handwriting drills, unit guides, tiers, and theme."""
     curriculum = load_curriculum(root_dir / "curriculum", grade_level=grade_level)
@@ -43,15 +63,18 @@ def build_curriculum_bundle(root_dir: Path, grade_level: int = 1) -> dict:
         "spelling_warmup"
     ) or {}
 
+    sanitized_words = _scrub_value(curriculum.spelling_words())
+    sanitized_guides = _scrub_value(spelling_engine.UNIT_EDUCATIONAL_GUIDE)
+
     return {
         "curriculum_version": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "grade_level": curriculum.grade_level,
         "plan_title": curriculum.lesson_plan.get("title") or f"Grade {grade_level} Spelling Studio",
         "session_defaults": plan_defaults,
         "tiers": spelling_engine.get_all_tiers(),
-        "unit_educational_guide": spelling_engine.UNIT_EDUCATIONAL_GUIDE,
+        "unit_educational_guide": sanitized_guides,
         "theme": theme,
-        "words": curriculum.spelling_words(),
+        "words": sanitized_words,
         "remediation_drills": list(curriculum.drills_by_id.values()),
     }
 

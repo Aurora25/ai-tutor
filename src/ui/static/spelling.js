@@ -2816,7 +2816,7 @@
       document.querySelectorAll(".qr-secondary-details").forEach((det) => {
         det.classList.add("hidden");
       });
-      ["warmup-qr-status", "teach-copy-qr-status", "teach-qr-status"].forEach((id) => {
+      ["warmup-qr-status", "teach-copy-qr-status", "teach-qr-status", "settings-handwriting-link"].forEach((id) => {
         const node = el(id);
         if (node) node.classList.add("hidden");
       });

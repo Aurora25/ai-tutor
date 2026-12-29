@@ -72,6 +72,8 @@
     voiceChunks: [],
     voiceStopTimer: null,
     voiceActiveScope: null,
+    readRecognition: null,
+    readAdvanceTimer: null,
 
     warmup: {
       mode: "daily", // 'daily' | 'target'
@@ -550,6 +552,220 @@
       state.teach.recallMode = "typing";
       syncTeachCopyModeUI();
       syncTeachRecallModeUI();
+    }
+  }
+
+  // ============================================================
+  // STEP 1: READ IT OUT LOUD (FREE BROWSER SPEECH RECOGNITION)
+  // ============================================================
+  const READ_HOMOPHONE_GROUPS = [
+    ["to", "too", "two"],
+    ["for", "four"],
+    ["be", "bee"],
+    ["no", "know"],
+    ["so", "sew"],
+    ["by", "buy", "bye"],
+    ["one", "won"],
+    ["their", "there", "theyre"],
+    ["in", "inn"],
+    ["sun", "son"],
+    ["see", "sea"],
+    ["here", "hear"],
+    ["her", "hear"],
+    ["not", "knot"],
+    ["would", "wood"],
+    ["some", "sum"],
+    ["or", "oar"],
+    ["an", "ann"],
+    ["made", "maid"],
+    ["ate", "eight"],
+    ["tail", "tale"],
+    ["mail", "male"],
+    ["sail", "sale"],
+    ["pain", "pane"],
+    ["rain", "reign"],
+  ];
+
+  function getSpeechRecognitionCtor() {
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function normalizeSpokenWord(raw) {
+    return String(raw || "")
+      .toLowerCase()
+      .replace(/[^a-z\s]/g, "")
+      .trim();
+  }
+
+  function getAcceptedReadForms(targetWord) {
+    const clean = normalizeSpokenWord(targetWord);
+    const set = new Set([clean]);
+    READ_HOMOPHONE_GROUPS.forEach((grp) => {
+      if (grp.includes(clean)) {
+        grp.forEach((w) => set.add(w));
+      }
+    });
+    return set;
+  }
+
+  function transcriptMatchesTargetWord(transcript, targetWord) {
+    const cleanTranscript = normalizeSpokenWord(transcript);
+    if (!cleanTranscript) return false;
+    const accepted = getAcceptedReadForms(targetWord);
+    if (accepted.has(cleanTranscript)) return true;
+    const tokens = cleanTranscript.split(/\s+/).filter(Boolean);
+    return tokens.some((tok) => accepted.has(tok));
+  }
+
+  function setReadAloudStatus(msg, isSuccess = false) {
+    const st = el("teach-read-status");
+    if (!st) return;
+    if (!msg) {
+      st.classList.add("hidden");
+      st.textContent = "";
+      st.classList.remove("ok");
+      return;
+    }
+    st.textContent = msg;
+    st.classList.toggle("ok", Boolean(isSuccess));
+    st.classList.remove("hidden");
+  }
+
+  function stopReadAloudRecognition() {
+    if (state.readAdvanceTimer) {
+      clearTimeout(state.readAdvanceTimer);
+      state.readAdvanceTimer = null;
+    }
+    if (state.readRecognition) {
+      try {
+        state.readRecognition.onresult = null;
+        state.readRecognition.onerror = null;
+        state.readRecognition.onend = null;
+        state.readRecognition.abort();
+      } catch {
+        // ignore
+      }
+      state.readRecognition = null;
+    }
+    const btn = el("btn-teach-read-aloud");
+    if (btn) {
+      btn.classList.remove("is-listening");
+      btn.textContent = "🗣️ Read It Out Loud";
+    }
+  }
+
+  function syncReadAloudAvailability() {
+    const btn = el("btn-teach-read-aloud");
+    const skipBtn = el("btn-teach-skip-read");
+    const available = Boolean(getSpeechRecognitionCtor() && getEnabledModalities().voice);
+    if (btn) btn.classList.toggle("hidden", !available);
+    if (skipBtn) {
+      if (available) {
+        skipBtn.className = "quiet-link-btn";
+        skipBtn.textContent = "Skip →";
+      } else {
+        skipBtn.className = "btn btn-go btn-xl";
+        skipBtn.textContent = "Next: Spell Aloud →";
+      }
+    }
+  }
+
+  function startReadAloudRecognition() {
+    const w = state.teach.wordData;
+    if (!w || !w.word) return;
+    const SpeechRec = getSpeechRecognitionCtor();
+    if (!SpeechRec) {
+      syncReadAloudAvailability();
+      return;
+    }
+
+    if (state.readRecognition) {
+      stopReadAloudRecognition();
+      return;
+    }
+
+    stopReadAloudRecognition();
+    cancelAutoSpeak();
+    if ("speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore
+      }
+    }
+
+    const btn = el("btn-teach-read-aloud");
+    if (btn) {
+      btn.classList.add("is-listening");
+      btn.textContent = "👂 Listening... say the word!";
+    }
+    setReadAloudStatus("");
+
+    const rec = new SpeechRec();
+    rec.lang = "en-US";
+    rec.interimResults = true;
+    rec.maxAlternatives = 5;
+    rec.continuous = false;
+    state.readRecognition = rec;
+
+    let matched = false;
+    let lastHeard = "";
+
+    rec.onresult = (event) => {
+      if (matched) return;
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const res = event.results[i];
+        for (let a = 0; a < res.length; a += 1) {
+          const text = (res[a] && res[a].transcript) || "";
+          if (text && !lastHeard) lastHeard = text.trim();
+          if (res.isFinal && text) lastHeard = text.trim();
+          if (transcriptMatchesTargetWord(text, w.word)) {
+            matched = true;
+            stopReadAloudRecognition();
+            playChime("correct");
+            setReadAloudStatus("🎉 Great reading!", true);
+            state.readAdvanceTimer = setTimeout(() => {
+              state.readAdvanceTimer = null;
+              if (state.activeView === "teach" && state.teach.step === 1) {
+                setTeachStep(2);
+              }
+            }, 650);
+            return;
+          }
+        }
+      }
+    };
+
+    rec.onerror = (event) => {
+      if (matched) return;
+      const err = (event && event.error) || "";
+      stopReadAloudRecognition();
+      if (err === "not-allowed" || err === "service-not-allowed") {
+        setReadAloudStatus("Mic permission blocked — tap Skip → to continue!", false);
+      } else if (err === "no-speech") {
+        setReadAloudStatus("Didn't hear anything — tap the button and say the word!", false);
+      } else if (err !== "aborted") {
+        setReadAloudStatus("Couldn't hear clearly — try again or tap Skip →!", false);
+      }
+    };
+
+    rec.onend = () => {
+      if (matched) return;
+      state.readRecognition = null;
+      if (btn) {
+        btn.classList.remove("is-listening");
+        btn.textContent = "🗣️ Read It Out Loud";
+      }
+      if (lastHeard) {
+        setReadAloudStatus(`I heard "${lastHeard}" — try again!`, false);
+      }
+    };
+
+    try {
+      rec.start();
+    } catch {
+      stopReadAloudRecognition();
+      setReadAloudStatus("Tap Skip → to continue!", false);
     }
   }
 
@@ -1876,6 +2092,7 @@
     clearBeatTimers();
     cancelAutoSpeak();
     clearSpeakingHighlight();
+    stopReadAloudRecognition();
     if (state.cooldownTimer) {
       clearInterval(state.cooldownTimer);
       state.cooldownTimer = null;
@@ -3458,6 +3675,7 @@
     renderPhonicsChunks(el("teach-phonics-chunks"), wordObj);
     const hasSentence = Boolean(wordObj.example_sentence);
     el("btn-teach-sentence").classList.toggle("hidden", !hasSentence);
+    el("btn-teach-copy-sentence").classList.toggle("hidden", !hasSentence);
     el("btn-teach-recall-sentence").classList.toggle("hidden", !hasSentence);
     el("teach-example-sentence").textContent = hasSentence ? `"${wordObj.example_sentence}"` : "";
     el("teach-tip-text").textContent = wordObj.teaching_tip || "";
@@ -3492,7 +3710,11 @@
     el("teach-mnemonic-editor").classList.toggle("hidden", !(showWorkshop && !m.activeText));
     el("teach-mnemonic-save-status").textContent = "";
 
-    // Step 1 combined See & Spell reset
+    // Step 1 Read reset & Step 2 Spell Aloud chunks
+    stopReadAloudRecognition();
+    setReadAloudStatus("");
+    syncReadAloudAvailability();
+    renderPhonicsChunks(el("teach-copy-phonics-chunks"), wordObj);
     el("teach-copy-input").value = "";
     el("teach-copy-live-tiles").innerHTML = "";
     el("teach-copy-feedback").classList.add("hidden");
@@ -3529,25 +3751,32 @@
   }
 
   function setTeachStep(stepNum) {
-    const normalizedStep = stepNum === 3 ? 3 : 1;
+    const normalizedStep = stepNum === 2 ? 2 : stepNum === 3 ? 3 : 1;
     state.teach.step = normalizedStep;
-    el("teach-step-1").classList.toggle("hidden", normalizedStep !== 1);
-    el("teach-step-3").classList.toggle("hidden", normalizedStep !== 3);
-    const btn1 = el("teach-step-btn-1");
-    const btn3 = el("teach-step-btn-3");
-    if (btn1) {
-      btn1.classList.toggle("active", normalizedStep === 1);
-      btn1.classList.toggle("done", normalizedStep === 3);
-    }
-    if (btn3) {
-      btn3.classList.toggle("active", normalizedStep === 3);
-      btn3.classList.toggle("done", false);
-    }
+    [1, 2, 3].forEach((n) => {
+      el(`teach-step-${n}`).classList.toggle("hidden", n !== normalizedStep);
+      const btn = el(`teach-step-btn-${n}`);
+      if (btn) {
+        btn.classList.toggle("active", n === normalizedStep);
+        btn.classList.toggle("done", n < normalizedStep);
+      }
+    });
 
     state.micFallbackActive = false;
     cancelAutoSpeak();
+    stopReadAloudRecognition();
     if (normalizedStep === 1) {
-      // Combined Step 1 (See & Spell Aloud): default to Voice Spelling if enabled, else Typing, else Paper!
+      // Step 1 (Read It Out Loud): show phonics + mnemonic + free SpeechRecognition
+      closePaperSession("teach");
+      closePaperSession("teach-copy");
+      stopVoiceRecording(true);
+      setReadAloudStatus("");
+      syncReadAloudAvailability();
+      if (state.teach.wordData) {
+        scheduleAutoSpeak(state.teach.wordData, "btn-teach-speak");
+      }
+    } else if (normalizedStep === 2) {
+      // Step 2 (Spell Aloud): default to Voice Spelling if enabled, else Typing, else Paper!
       closePaperSession("teach");
       closePaperSession("teach-copy");
       const mods = getEnabledModalities();
@@ -3567,11 +3796,8 @@
       } else if (state.teach.step2Mode === "paper_photo" && state.teach.wordData) {
         startPaperSession("teach-copy", state.teach.wordData, "guided_copy", handleTeachCopyPaperEvaluated);
       }
-      if (state.teach.wordData) {
-        scheduleAutoSpeak(state.teach.wordData, "btn-teach-speak");
-      }
     } else {
-      // Step 2 (Write from Memory): default to Paper Photo if enabled, else Typing/Voice!
+      // Step 3 (Write from Memory): default to Paper Photo if enabled, else Typing/Voice!
       closePaperSession("teach-copy");
       stopVoiceRecording(true);
       const mods = getEnabledModalities();
@@ -5331,15 +5557,22 @@
     el("btn-lesson-go-practice").addEventListener("click", () => startPractice(false));
     el("btn-lesson-next-set").addEventListener("click", startTeachLesson);
 
-    [1, 3].forEach((n) => {
+    [1, 2, 3].forEach((n) => {
       el(`teach-step-btn-${n}`).addEventListener("click", () => setTeachStep(n));
     });
+    el("btn-teach-read-aloud").addEventListener("click", startReadAloudRecognition);
+    el("btn-teach-skip-read").addEventListener("click", () => setTeachStep(2));
+    el("btn-teach-back-1").addEventListener("click", () => setTeachStep(1));
     el("btn-teach-to-step-3").addEventListener("click", () => setTeachStep(3));
-    el("btn-teach-back-2").addEventListener("click", () => setTeachStep(1));
+    el("btn-teach-back-2").addEventListener("click", () => setTeachStep(2));
 
     el("btn-teach-speak").addEventListener("click", () => speakWord(state.teach.wordData, false, "btn-teach-speak"));
     el("btn-teach-slow").addEventListener("click", () => speakWord(state.teach.wordData, true, "btn-teach-slow"));
     el("btn-teach-sentence").addEventListener("click", () => speakSentence(state.teach.wordData));
+
+    el("btn-teach-copy-speak").addEventListener("click", () => speakWord(state.teach.wordData, false, "btn-teach-copy-speak"));
+    el("btn-teach-copy-slow").addEventListener("click", () => speakWord(state.teach.wordData, true, "btn-teach-copy-slow"));
+    el("btn-teach-copy-sentence").addEventListener("click", () => speakSentence(state.teach.wordData));
 
     el("btn-teach-recall-speak").addEventListener("click", () => speakWord(state.teach.wordData, false, "btn-teach-recall-speak"));
     el("btn-teach-recall-slow").addEventListener("click", () => speakWord(state.teach.wordData, true));

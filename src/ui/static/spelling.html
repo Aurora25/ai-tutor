@@ -551,35 +551,25 @@
         </div>
       </div>
 
-      <!-- Active Teach 2-Step Card -->
+      <!-- Active Teach 3-Step Card (1 Read -> 2 Spell -> 3 Write) -->
       <div id="teach-active-wrap">
         <div class="teach-stepper" role="tablist" aria-label="Teaching steps">
           <button id="teach-step-btn-1" class="step-pill active" type="button" data-step="1">
-            <span class="step-num">1</span> See &amp; Spell
+            <span class="step-num">1</span> Read
+          </button>
+          <div class="step-connector" aria-hidden="true"></div>
+          <button id="teach-step-btn-2" class="step-pill" type="button" data-step="2">
+            <span class="step-num">2</span> Spell
           </button>
           <div class="step-connector" aria-hidden="true"></div>
           <button id="teach-step-btn-3" class="step-pill" type="button" data-step="3">
-            <span class="step-num">2</span> Write
+            <span class="step-num">3</span> Write
           </button>
         </div>
 
         <div class="card game-stage-card">
-          <!-- STEP 1: SEE & SPELL ALOUD (COMBINED SINGLE SCREEN) -->
+          <!-- STEP 1: READ IT OUT LOUD (FREE BROWSER SPEECH RECOGNITION) -->
           <div id="teach-step-1" class="teach-step-pane stack-sm">
-            <div class="stage-strip">
-              <div class="row" style="gap:8px;">
-                <span id="teach-copy-mode-emblem" class="mode-emblem emblem-voice">🎤 Spell Aloud</span>
-              </div>
-              <div class="row" style="gap:6px;">
-                <span id="teach-copy-mode-policy-badge" class="policy-badge typing-turn hidden">🎤 Spell aloud!</span>
-                <div id="teach-copy-mode-toggle-group" class="mode-toggle mini hidden" role="group" aria-label="Step 1 input mode">
-                  <button id="teach-copy-mode-voice" class="mode-toggle-btn active" type="button" data-mode="voice_spelling" title="Spell Out Loud (Mic)">🎤</button>
-                  <button id="teach-copy-mode-typing" class="mode-toggle-btn hidden" type="button" data-mode="typing" title="Type (Fallback)">⌨️</button>
-                  <button id="teach-copy-mode-paper" class="mode-toggle-btn hidden" type="button" data-mode="paper_photo" title="Write on paper">📷</button>
-                </div>
-              </div>
-            </div>
-
             <div class="phonics-stage">
               <div id="teach-phonics-chunks" class="phonics-chunks-row"></div>
               <div class="audio-btn-row" style="margin:14px 0 8px;">
@@ -610,7 +600,44 @@
               </div>
             </div>
 
-            <!-- Step 1 Voice Spelling Area (default) -->
+            <div class="read-aloud-stage">
+              <button id="btn-teach-read-aloud" class="btn btn-read-aloud btn-xl" type="button">
+                🗣️ Read It Out Loud
+              </button>
+              <div id="teach-read-status" class="read-status-line hidden" role="status" aria-live="polite"></div>
+              <button id="btn-teach-skip-read" class="quiet-link-btn" type="button" style="margin-top:6px;">
+                Skip →
+              </button>
+            </div>
+          </div>
+
+          <!-- STEP 2: SPELL ALOUD (LOOKING AT THE WORD, WITH TYPING FALLBACK) -->
+          <div id="teach-step-2" class="teach-step-pane stack-sm hidden">
+            <div class="stage-strip">
+              <div class="row" style="gap:8px;">
+                <button id="btn-teach-back-1" class="icon-ghost-btn" type="button" title="Back to Read">←</button>
+                <span id="teach-copy-mode-emblem" class="mode-emblem emblem-voice">🎤 Spell Aloud</span>
+              </div>
+              <div class="row" style="gap:6px;">
+                <span id="teach-copy-mode-policy-badge" class="policy-badge typing-turn hidden">🎤 Spell aloud!</span>
+                <div id="teach-copy-mode-toggle-group" class="mode-toggle mini hidden" role="group" aria-label="Step 2 input mode">
+                  <button id="teach-copy-mode-voice" class="mode-toggle-btn active" type="button" data-mode="voice_spelling" title="Spell Out Loud (Mic)">🎤</button>
+                  <button id="teach-copy-mode-typing" class="mode-toggle-btn hidden" type="button" data-mode="typing" title="Type (Fallback)">⌨️</button>
+                  <button id="teach-copy-mode-paper" class="mode-toggle-btn hidden" type="button" data-mode="paper_photo" title="Write on paper">📷</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="phonics-stage compact">
+              <div id="teach-copy-phonics-chunks" class="phonics-chunks-row"></div>
+              <div class="audio-btn-row compact" style="margin-top:10px;">
+                <button id="btn-teach-copy-speak" class="btn btn-listen btn-compact" type="button">🔊 Listen</button>
+                <button id="btn-teach-copy-slow" class="btn btn-slow btn-compact" type="button" title="Hear the word slowly">🐢 Slow</button>
+                <button id="btn-teach-copy-sentence" class="btn btn-listen-soft btn-compact" type="button" title="Hear the example sentence">💬 Sentence</button>
+              </div>
+            </div>
+
+            <!-- Step 2 Voice Spelling Area (default) -->
             <div id="teach-copy-voice-area" class="voice-capture-area">
               <button id="btn-teach-copy-voice-record" class="btn btn-voice-rec btn-xl" type="button">
                 🎤 Tap &amp; Spell Out Loud
@@ -695,15 +722,15 @@
             </div>
 
             <div id="teach-copy-next-bar" class="single-action-bar hidden">
-              <button id="btn-teach-to-step-3" class="btn btn-go btn-xl" type="button">2 Write from Memory →</button>
+              <button id="btn-teach-to-step-3" class="btn btn-go btn-xl" type="button">3 Write from Memory →</button>
             </div>
           </div>
 
-          <!-- STEP 2: WRITE FROM MEMORY (PAPER PHOTO DEFAULT + TYPING FALLBACK) -->
+          <!-- STEP 3: WRITE FROM MEMORY (PAPER PHOTO DEFAULT + TYPING FALLBACK) -->
           <div id="teach-step-3" class="teach-step-pane stack-sm hidden">
             <div class="stage-strip">
               <div class="row" style="gap:8px;">
-                <button id="btn-teach-back-2" class="icon-ghost-btn" type="button" title="Back to See &amp; Spell">←</button>
+                <button id="btn-teach-back-2" class="icon-ghost-btn" type="button" title="Back to Spell">←</button>
                 <span id="teach-recall-mode-emblem" class="mode-emblem emblem-paper">✏️ Write</span>
               </div>
               <div class="row" style="gap:6px;">

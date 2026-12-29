@@ -230,13 +230,6 @@
 
   function setParentalControlsUnlocked(unlocked) {
     state.parentControlsUnlocked = Boolean(unlocked);
-    el("btn-unlock-parent-controls").classList.toggle("hidden", state.parentControlsUnlocked);
-    el("parental-controls-fields").classList.toggle("hidden", !state.parentControlsUnlocked);
-    const badge = el("parental-lock-badge");
-    if (badge) {
-      badge.textContent = state.parentControlsUnlocked ? "Unlocked" : "Locked";
-      badge.className = state.parentControlsUnlocked ? "pill ok" : "pill";
-    }
   }
 
   function initTypingOverridePref() {
@@ -255,10 +248,6 @@
       } catch {
         gateCb.checked = false;
       }
-    }
-    const pinSetting = el("settings-parent-pin");
-    if (pinSetting) {
-      pinSetting.value = getSavedParentPin();
     }
     const geminiKeyInp = el("settings-gemini-key");
     if (geminiKeyInp) {
@@ -2111,6 +2100,11 @@
     el("view-teach").classList.toggle("hidden", viewName !== "teach");
     el("view-ladder").classList.toggle("hidden", viewName !== "ladder");
     el("view-guide").classList.toggle("hidden", viewName !== "guide");
+    el("view-parental").classList.toggle("hidden", viewName !== "parental");
+
+    if (viewName !== "parental") {
+      setParentalControlsUnlocked(false);
+    }
 
     el("btn-back-home").classList.toggle("hidden", viewName === "home");
 
@@ -5194,18 +5188,44 @@
         // Ignore storage errors
       }
     });
-    el("settings-parent-pin").addEventListener("change", (e) => {
-      const cleaned = e.target.value.replace(/\D/g, "").slice(0, 4);
-      if (cleaned.length === 4) {
-        try {
-          window.localStorage.setItem(PARENT_PIN_STORAGE_KEY, cleaned);
-        } catch {
-          // ignore
-        }
-        e.target.value = cleaned;
-      } else {
-        e.target.value = getSavedParentPin();
+    el("btn-parental-done").addEventListener("click", () => {
+      setParentalControlsUnlocked(false);
+      showView("home");
+    });
+    el("pin-change-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cur = (el("pin-change-current").value || "").trim();
+      const next = (el("pin-change-new").value || "").trim();
+      const conf = (el("pin-change-confirm").value || "").trim();
+      const msgEl = el("pin-change-msg");
+
+      const showPinMsg = (text, isErr) => {
+        msgEl.className = isErr ? "redeem-msg error" : "redeem-msg";
+        msgEl.textContent = text;
+        msgEl.classList.remove("hidden");
+      };
+
+      if (cur !== getSavedParentPin()) {
+        showPinMsg("Current PIN does not match.", true);
+        return;
       }
+      if (!/^\d{4}$/.test(next)) {
+        showPinMsg("New PIN must be exactly 4 digits.", true);
+        return;
+      }
+      if (next !== conf) {
+        showPinMsg("New PIN and confirmation do not match.", true);
+        return;
+      }
+      try {
+        window.localStorage.setItem(PARENT_PIN_STORAGE_KEY, next);
+      } catch {
+        // ignore
+      }
+      el("pin-change-current").value = "";
+      el("pin-change-new").value = "";
+      el("pin-change-confirm").value = "";
+      showPinMsg("✅ Parent PIN updated on this device!", false);
     });
 
     // Cooldown card buttons
@@ -5267,17 +5287,17 @@
 
     el("btn-open-byok-settings").addEventListener("click", (e) => {
       e.stopPropagation();
-      toggleSettingsPopover(true);
+      toggleSettingsPopover(false);
       requestParentApproval(() => {
-        toggleSettingsPopover(true);
         setParentalControlsUnlocked(true);
+        showView("parental");
         setTimeout(() => {
           const inp = el("settings-gemini-key");
           if (inp) {
             inp.scrollIntoView({ block: "center" });
             inp.focus();
           }
-        }, 40);
+        }, 60);
       });
     });
     const handleGeminiKeySave = (val) => {
@@ -5322,12 +5342,13 @@
     el("unit-editor-textarea").addEventListener("input", updateUnitEditorPreview);
     el("btn-save-unit-words").addEventListener("click", saveUnitEditorWords);
 
-    // PIN-Protected Parental Controls Unlock & Per-Device Modality Toggles
+    // PIN-Protected Parental Controls Unlock -> Dedicated #view-parental Page
     el("btn-unlock-parent-controls").addEventListener("click", (e) => {
       e.stopPropagation();
+      toggleSettingsPopover(false);
       requestParentApproval(() => {
-        toggleSettingsPopover(true);
         setParentalControlsUnlocked(true);
+        showView("parental");
       });
     });
 

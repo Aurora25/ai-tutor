@@ -2305,8 +2305,24 @@
     el("btn-back-home").classList.toggle("hidden", viewName === "home");
 
     if (viewName === "home") {
-      renderHomeResumeCard();
-      loadHome();
+      if (!state.activeProfileId || !state.profiles.length) {
+        loadProfiles()
+          .then(() => {
+            renderHomeResumeCard();
+            loadHome();
+            if (!state.words.length) loadWords().catch(() => {});
+          })
+          .catch(() => {
+            renderHomeResumeCard();
+            loadHome();
+          });
+      } else {
+        renderHomeResumeCard();
+        loadHome();
+        if (!state.words.length) {
+          loadWords().catch(() => {});
+        }
+      }
     } else if (viewName === "target") {
       loadTargetUnits();
     } else if (viewName === "ladder") {
@@ -5420,21 +5436,25 @@
   // WIRE EVENTS & INIT
   // ============================================================
   function wireEvents() {
+    const bind = (id, evt, fn) => {
+      const node = el(id);
+      if (node) node.addEventListener(evt, fn);
+    };
     // Home & HUD Navigation
-    el("btn-back-home").addEventListener("click", () => showView("home"));
-    el("btn-hud-brand").addEventListener("click", () => showView("home"));
-    el("hud-tier-counts").addEventListener("click", () => showView("ladder"));
-    el("hud-treasure").addEventListener("click", openTreasureModal);
-    el("btn-close-treasure-modal").addEventListener("click", closeTreasureModal);
-    el("treasure-history-modal").addEventListener("click", (e) => {
+    bind("btn-back-home", "click", () => showView("home"));
+    bind("btn-hud-brand", "click", () => showView("home"));
+    bind("hud-tier-counts", "click", () => showView("ladder"));
+    bind("hud-treasure", "click", openTreasureModal);
+    bind("btn-close-treasure-modal", "click", closeTreasureModal);
+    bind("treasure-history-modal", "click", (e) => {
       if (e.target === el("treasure-history-modal")) closeTreasureModal();
     });
-    el("btn-open-redeem-tokens").addEventListener("click", () => {
+    bind("btn-open-redeem-tokens", "click", () => {
       requestParentApproval(openRedeemTokensForm);
     });
-    el("btn-cancel-redeem-tokens").addEventListener("click", closeRedeemTokensForm);
-    el("redeem-tokens-form").addEventListener("submit", submitRedeemTokens);
-    el("redeem-quick-pills").querySelectorAll(".redeem-pill-btn").forEach((btn) => {
+    bind("btn-cancel-redeem-tokens", "click", closeRedeemTokensForm);
+    bind("redeem-tokens-form", "submit", submitRedeemTokens);
+    (el("redeem-quick-pills") ? el("redeem-quick-pills").querySelectorAll(".redeem-pill-btn") : []).forEach((btn) => {
       btn.addEventListener("click", () => {
         const balance = Number((state.treasureHistory && state.treasureHistory.total_tokens) ?? state.summary.effort_tokens ?? 0);
         const val = btn.dataset.redeem === "all" ? balance : Math.min(balance, Number(btn.dataset.redeem));
@@ -5442,7 +5462,7 @@
         el("redeem-tokens-msg").classList.add("hidden");
       });
     });
-    [el("treasure-view-days"), el("treasure-view-timeline")].forEach((btn) => {
+    [el("treasure-view-days"), el("treasure-view-timeline")].filter(Boolean).forEach((btn) => {
       btn.addEventListener("click", () => {
         state.treasureChartMode = btn.dataset.chart;
         el("treasure-view-days").classList.toggle("active", state.treasureChartMode === "days");
@@ -5450,13 +5470,13 @@
         if (state.treasureHistory) renderTreasureChartSvg(state.treasureHistory, state.treasureChartMode);
       });
     });
-    el("btn-home-teach").addEventListener("click", startTeachLesson);
-    el("btn-home-practice").addEventListener("click", () => startPractice(false));
-    el("btn-home-target").addEventListener("click", () => showView("target"));
-    el("btn-home-ladder").addEventListener("click", () => showView("ladder"));
-    el("btn-home-guide").addEventListener("click", () => showView("guide"));
-    el("btn-home-resume").addEventListener("click", resumeSavedSession);
-    el("btn-home-resume-discard").addEventListener("click", clearSavedSessionSnapshot);
+    bind("btn-home-teach", "click", startTeachLesson);
+    bind("btn-home-practice", "click", () => startPractice(false));
+    bind("btn-home-target", "click", () => showView("target"));
+    bind("btn-home-ladder", "click", () => showView("ladder"));
+    bind("btn-home-guide", "click", () => showView("guide"));
+    bind("btn-home-resume", "click", resumeSavedSession);
+    bind("btn-home-resume-discard", "click", clearSavedSessionSnapshot);
 
     // Android Edge-Swipe Back Gesture Guard (popstate)
     window.addEventListener("popstate", () => {
@@ -5496,54 +5516,54 @@
         showView("home", { fromPopstate: true });
       }
     });
-    el("btn-settings-guide").addEventListener("click", () => {
+    bind("btn-settings-guide", "click", () => {
       el("settings-popover").classList.add("hidden");
       setParentalControlsUnlocked(false);
       showView("guide");
     });
-    el("btn-parent-coaching-ref").addEventListener("click", () => {
+    bind("btn-parent-coaching-ref", "click", () => {
       el("settings-popover").classList.add("hidden");
       setParentalControlsUnlocked(false);
       state.activeGuideTab = "units";
       showView("guide");
       setGuideTab("units");
     });
-    [el("guide-tab-method"), el("guide-tab-ladder"), el("guide-tab-units")].forEach((btn) => {
+    [el("guide-tab-method"), el("guide-tab-ladder"), el("guide-tab-units")].filter(Boolean).forEach((btn) => {
       btn.addEventListener("click", () => setGuideTab(btn.dataset.guideTab));
     });
-    el("btn-briefing-start").addEventListener("click", closeUnitBriefingModal);
-    el("btn-close-briefing").addEventListener("click", closeUnitBriefingModal);
-    el("parent-unit-briefing-modal").addEventListener("click", (e) => {
+    bind("btn-briefing-start", "click", closeUnitBriefingModal);
+    bind("btn-close-briefing", "click", closeUnitBriefingModal);
+    bind("parent-unit-briefing-modal", "click", (e) => {
       if (e.target === el("parent-unit-briefing-modal")) closeUnitBriefingModal();
     });
-    el("btn-teach-parent-tip").addEventListener("click", () => {
+    bind("btn-teach-parent-tip", "click", () => {
       const unitName = state.teach.wordData && state.teach.wordData.unit_name;
       if (unitName) maybeShowUnitBriefing(unitName, { force: true });
     });
-    el("btn-warmup-parent-tip").addEventListener("click", () => {
+    bind("btn-warmup-parent-tip", "click", () => {
       const item = currentWarmupItem();
       const fullWord = (item && state.wordsById[item.word_id]) || item;
       const unitName = (fullWord && fullWord.unit_name) || state.warmup.targetUnitName;
       if (unitName) maybeShowUnitBriefing(unitName, { force: true });
     });
-    el("btn-summary-units").addEventListener("click", () => showView("target"));
+    bind("btn-summary-units", "click", () => showView("target"));
 
     // Finished-Word Review Arrows & Modal
-    el("warmup-review-prev").addEventListener("click", () => openSessionReviewModal("warmup"));
-    el("teach-review-prev").addEventListener("click", () => openSessionReviewModal("teach"));
-    el("btn-review-prev").addEventListener("click", () => {
+    bind("warmup-review-prev", "click", () => openSessionReviewModal("warmup"));
+    bind("teach-review-prev", "click", () => openSessionReviewModal("teach"));
+    bind("btn-review-prev", "click", () => {
       state.sessionReview.index -= 1;
       renderSessionReviewModal();
     });
-    el("btn-review-next").addEventListener("click", () => {
+    bind("btn-review-next", "click", () => {
       state.sessionReview.index += 1;
       renderSessionReviewModal();
     });
-    el("btn-close-session-review").addEventListener("click", closeSessionReviewModal);
-    el("session-review-modal").addEventListener("click", (e) => {
+    bind("btn-close-session-review", "click", closeSessionReviewModal);
+    bind("session-review-modal", "click", (e) => {
       if (e.target === el("session-review-modal")) closeSessionReviewModal();
     });
-    el("btn-review-parent-override").addEventListener("click", () => {
+    bind("btn-review-parent-override", "click", () => {
       const records = getCompletedReviewRecords(state.sessionReview.scope);
       const rec = records[state.sessionReview.index];
       if (!rec || !rec.attempt_id) return;
@@ -5588,11 +5608,11 @@
     });
 
     // 4-Digit Parent PIN Gate Modal
-    el("btn-close-parent-gate").addEventListener("click", closeParentGateModal);
-    el("parent-gate-modal").addEventListener("click", (e) => {
+    bind("btn-close-parent-gate", "click", closeParentGateModal);
+    bind("parent-gate-modal", "click", (e) => {
       if (e.target === el("parent-gate-modal")) closeParentGateModal();
     });
-    el("parent-pin-input").addEventListener("input", (e) => setParentPinValue(e.target.value));
+    bind("parent-pin-input", "input", (e) => setParentPinValue(e.target.value));
     document.addEventListener("keydown", (e) => {
       const modal = el("parent-gate-modal");
       if (!modal || modal.classList.contains("hidden")) return;
@@ -5607,7 +5627,7 @@
         closeParentGateModal();
       }
     });
-    el("pin-keypad").querySelectorAll(".pin-key").forEach((btn) => {
+    (el("pin-keypad") ? el("pin-keypad").querySelectorAll(".pin-key") : []).forEach((btn) => {
       btn.addEventListener("click", () => {
         const k = btn.dataset.key;
         if (k === "clear") setParentPinValue("");
@@ -5615,18 +5635,18 @@
         else setParentPinValue(state.parentPinValue + k);
       });
     });
-    el("toggle-skip-parent-gate").addEventListener("change", (e) => {
+    bind("toggle-skip-parent-gate", "change", (e) => {
       try {
         window.localStorage.setItem(SKIP_PARENT_GATE_STORAGE_KEY, e.target.checked ? "1" : "0");
       } catch {
         // Ignore storage errors
       }
     });
-    el("btn-parental-done").addEventListener("click", () => {
+    bind("btn-parental-done", "click", () => {
       setParentalControlsUnlocked(false);
       showView("home");
     });
-    el("pin-change-form").addEventListener("submit", (e) => {
+    bind("pin-change-form", "submit", (e) => {
       e.preventDefault();
       const cur = (el("pin-change-current").value || "").trim();
       const next = (el("pin-change-new").value || "").trim();
@@ -5663,17 +5683,17 @@
     });
 
     // Cooldown card buttons
-    el("btn-cooldown-teach").addEventListener("click", startTeachLesson);
-    el("btn-cooldown-override").addEventListener("click", () => startPractice(true));
+    bind("btn-cooldown-teach", "click", startTeachLesson);
+    bind("btn-cooldown-override", "click", () => startPractice(true));
 
     // Profile switcher & Add Child modal
-    el("btn-profile-toggle").addEventListener("click", (e) => {
+    bind("btn-profile-toggle", "click", (e) => {
       e.stopPropagation();
       toggleProfilePopover();
     });
-    el("btn-open-add-profile").addEventListener("click", openAddProfileModal);
-    el("btn-close-add-profile").addEventListener("click", closeAddProfileModal);
-    el("add-profile-modal").addEventListener("click", (e) => {
+    bind("btn-open-add-profile", "click", openAddProfileModal);
+    bind("btn-close-add-profile", "click", closeAddProfileModal);
+    bind("add-profile-modal", "click", (e) => {
       if (e.target === el("add-profile-modal")) closeAddProfileModal();
     });
     document.querySelectorAll("#avatar-picker-grid .avatar-opt").forEach((btn) => {
@@ -5684,16 +5704,16 @@
         );
       });
     });
-    el("add-profile-form").addEventListener("submit", submitNewProfile);
+    bind("add-profile-form", "submit", submitNewProfile);
 
     // Settings popover
-    el("btn-settings-toggle").addEventListener("click", (e) => {
+    bind("btn-settings-toggle", "click", (e) => {
       e.stopPropagation();
       toggleProfilePopover(false);
       toggleSettingsPopover();
     });
-    el("btn-settings-close").addEventListener("click", () => toggleSettingsPopover(false));
-    el("btn-profile-close").addEventListener("click", () => toggleProfilePopover(false));
+    bind("btn-settings-close", "click", () => toggleSettingsPopover(false));
+    bind("btn-profile-close", "click", () => toggleProfilePopover(false));
     document.addEventListener("click", (e) => {
       const pop = el("settings-popover");
       const btn = el("btn-settings-toggle");
@@ -5719,7 +5739,7 @@
       }
     });
 
-    el("btn-open-byok-settings").addEventListener("click", (e) => {
+    bind("btn-open-byok-settings", "click", (e) => {
       e.stopPropagation();
       toggleSettingsPopover(false);
       requestParentApproval(() => {
@@ -5749,35 +5769,35 @@
       }
       updateByokWelcomeBanner();
     };
-    el("settings-gemini-key").addEventListener("input", (e) => handleGeminiKeySave(e.target.value));
-    el("settings-gemini-key").addEventListener("change", (e) => handleGeminiKeySave(e.target.value));
-    el("btn-test-gemini-key").addEventListener("click", testByokGeminiKey);
-    el("btn-export-backup").addEventListener("click", exportProgressBackup);
-    el("input-import-backup").addEventListener("change", (e) => {
+    bind("settings-gemini-key", "input", (e) => handleGeminiKeySave(e.target.value));
+    bind("settings-gemini-key", "change", (e) => handleGeminiKeySave(e.target.value));
+    bind("btn-test-gemini-key", "click", testByokGeminiKey);
+    bind("btn-export-backup", "click", exportProgressBackup);
+    bind("input-import-backup", "change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (file) importProgressBackupFile(file);
       e.target.value = "";
     });
-    el("settings-backup-url").addEventListener("change", (e) => {
+    bind("settings-backup-url", "change", (e) => {
       try {
         window.localStorage.setItem(HOME_BACKUP_URL_STORAGE_KEY, (e.target.value || "").trim());
       } catch {
         // ignore
       }
     });
-    el("btn-sync-home-backup").addEventListener("click", syncBackupToHomePc);
+    bind("btn-sync-home-backup", "click", syncBackupToHomePc);
 
     // Parent Unit Editor modal
-    el("btn-close-unit-editor").addEventListener("click", closeUnitEditorModal);
-    el("btn-cancel-unit-editor").addEventListener("click", closeUnitEditorModal);
-    el("unit-editor-modal").addEventListener("click", (e) => {
+    bind("btn-close-unit-editor", "click", closeUnitEditorModal);
+    bind("btn-cancel-unit-editor", "click", closeUnitEditorModal);
+    bind("unit-editor-modal", "click", (e) => {
       if (e.target === el("unit-editor-modal")) closeUnitEditorModal();
     });
-    el("unit-editor-textarea").addEventListener("input", updateUnitEditorPreview);
-    el("btn-save-unit-words").addEventListener("click", saveUnitEditorWords);
+    bind("unit-editor-textarea", "input", updateUnitEditorPreview);
+    bind("btn-save-unit-words", "click", saveUnitEditorWords);
 
     // PIN-Protected Parental Controls Unlock -> Dedicated #view-parental Page
-    el("btn-unlock-parent-controls").addEventListener("click", (e) => {
+    bind("btn-unlock-parent-controls", "click", (e) => {
       e.stopPropagation();
       toggleSettingsPopover(false);
       requestParentApproval(() => {
@@ -5787,7 +5807,7 @@
     });
 
     const handleModalityToggle = (key, inputId) => {
-      el(inputId).addEventListener("change", (e) => {
+      bind(inputId, "change", (e) => {
         const next = Object.assign({}, state.enabledModalities, { [key]: e.target.checked });
         // Always keep at least 1 modality enabled
         if (!next.paper && !next.typing && !next.voice) {
@@ -5811,21 +5831,21 @@
     handleModalityToggle("voice", "toggle-enable-voice");
 
     // 1-Tap Mic Fallback -> Type instead (works even when typing is hidden in normal play)
-    el("btn-warmup-mic-fallback").addEventListener("click", () => {
+    bind("btn-warmup-mic-fallback", "click", () => {
       state.micFallbackActive = true;
       el("warmup-mode-typing").disabled = false;
       state.warmup.inputMode = "typing";
       syncWarmupInputModeUI();
       setTimeout(() => el("warmup-typing-input").focus(), 40);
     });
-    el("btn-teach-copy-mic-fallback").addEventListener("click", () => {
+    bind("btn-teach-copy-mic-fallback", "click", () => {
       state.micFallbackActive = true;
       el("teach-copy-mode-typing").disabled = false;
       state.teach.step2Mode = "typing";
       syncTeachCopyModeUI();
       setTimeout(() => el("teach-copy-input").focus(), 40);
     });
-    el("btn-teach-mic-fallback").addEventListener("click", () => {
+    bind("btn-teach-mic-fallback", "click", () => {
       state.micFallbackActive = true;
       el("teach-mode-typing").disabled = false;
       state.teach.recallMode = "typing";
@@ -5833,14 +5853,14 @@
       setTimeout(() => el("teach-recall-input").focus(), 40);
     });
 
-    el("vision-mode-select").addEventListener("change", () => {
+    bind("vision-mode-select", "change", () => {
       state.userExplicitlySelectedMock = selectedVisionMode() === "mock";
       syncVisionControls();
     });
-    el("warmup-count-select").addEventListener("change", () => {
+    bind("warmup-count-select", "change", () => {
       if (state.homeData) renderHomeCards(state.homeData);
     });
-    el("toggle-allow-typing-override").addEventListener("change", (e) => {
+    bind("toggle-allow-typing-override", "change", (e) => {
       try {
         window.localStorage.setItem(TYPING_OVERRIDE_STORAGE_KEY, e.target.checked ? "1" : "0");
       } catch {
@@ -5862,7 +5882,7 @@
         applyPolicyToToggle(policy, "teach-mode-typing", "teach-recall-mode-policy-badge", "teach-mode-btn-voice");
       }
     });
-    el("voice-select").addEventListener("change", (e) => {
+    bind("voice-select", "change", (e) => {
       state.selectedVoiceURI = e.target.value;
       try {
         window.localStorage.setItem(VOICE_STORAGE_KEY, state.selectedVoiceURI);
@@ -5871,7 +5891,7 @@
       }
       speakText("Hi! Let's practice spelling together!");
     });
-    el("btn-sound-toggle").addEventListener("click", () => {
+    bind("btn-sound-toggle", "click", () => {
       state.soundEnabled = !state.soundEnabled;
       const btn = el("btn-sound-toggle");
       btn.textContent = state.soundEnabled ? "🔊 On" : "🔇 Off";
@@ -5879,13 +5899,13 @@
     });
 
     // Practice controls
-    el("btn-start-warmup").addEventListener("click", () => startPractice(false));
-    el("btn-launch-warmup").addEventListener("click", () => startPractice(false));
-    el("btn-summary-again").addEventListener("click", () => startPractice(false));
-    el("btn-summary-teach").addEventListener("click", startTeachLesson);
-    el("btn-summary-ladder").addEventListener("click", () => showView("ladder"));
+    bind("btn-start-warmup", "click", () => startPractice(false));
+    bind("btn-launch-warmup", "click", () => startPractice(false));
+    bind("btn-summary-again", "click", () => startPractice(false));
+    bind("btn-summary-teach", "click", startTeachLesson);
+    bind("btn-summary-ladder", "click", () => showView("ladder"));
 
-    [el("warmup-mode-typing"), el("warmup-mode-paper"), el("mode-btn-voice")].forEach((btn) => {
+    [el("warmup-mode-typing"), el("warmup-mode-paper"), el("mode-btn-voice")].filter(Boolean).forEach((btn) => {
       btn.addEventListener("click", () => {
         if (btn.disabled) return;
         state.warmup.inputMode = btn.dataset.mode;
@@ -5897,7 +5917,7 @@
       });
     });
 
-    el("btn-warmup-voice-record").addEventListener("click", () => {
+    bind("btn-warmup-voice-record", "click", () => {
       const item = currentWarmupItem();
       if (!item) return;
       toggleVoiceRecording("warmup", state.wordsById[item.word_id] || item, "practice", (data) => {
@@ -5905,20 +5925,20 @@
       });
     });
 
-    el("btn-warmup-speak").addEventListener("click", () => {
+    bind("btn-warmup-speak", "click", () => {
       const item = currentWarmupItem();
       if (item) speakWord(state.wordsById[item.word_id] || item, false, "btn-warmup-speak");
     });
-    el("btn-warmup-slow").addEventListener("click", () => {
+    bind("btn-warmup-slow", "click", () => {
       const item = currentWarmupItem();
       if (item) speakWord(state.wordsById[item.word_id] || item, true);
     });
-    el("btn-warmup-sentence").addEventListener("click", () => {
+    bind("btn-warmup-sentence", "click", () => {
       const item = currentWarmupItem();
       if (item) speakSentence(state.wordsById[item.word_id] || item);
     });
 
-    el("btn-warmup-peek-mnemonic").addEventListener("click", () => {
+    bind("btn-warmup-peek-mnemonic", "click", () => {
       state.warmup.usedMnemonic = true;
       const box = el("warmup-mnemonic-peek-box");
       const opening = box.classList.contains("hidden");
@@ -5929,9 +5949,9 @@
       }
     });
 
-    el("warmup-typing-form").addEventListener("submit", submitWarmupTypedAttempt);
+    bind("warmup-typing-form", "submit", submitWarmupTypedAttempt);
 
-    el("btn-warmup-retry").addEventListener("click", () => {
+    bind("btn-warmup-retry", "click", () => {
       clearBeatTimers();
       state.warmup.isRetry = true;
       el("warmup-feedback-panel").classList.add("hidden");
@@ -5947,7 +5967,7 @@
       }
     });
 
-    el("btn-warmup-reteach").addEventListener("click", () => {
+    bind("btn-warmup-reteach", "click", () => {
       const item = currentWarmupItem();
       if (item) openSingleWordInTeach(item.word_id);
     });
@@ -5956,15 +5976,15 @@
       state.warmup.index += 1;
       renderWarmupWord();
     };
-    el("btn-warmup-next").addEventListener("click", advancePractice);
-    el("btn-warmup-skip-after-miss").addEventListener("click", advancePractice);
+    bind("btn-warmup-next", "click", advancePractice);
+    bind("btn-warmup-skip-after-miss", "click", advancePractice);
 
     // Practice QR controls
-    el("btn-warmup-refresh-qr").addEventListener("click", () => {
+    bind("btn-warmup-refresh-qr", "click", () => {
       const item = currentWarmupItem();
       if (item) startPaperSession("warmup", state.wordsById[item.word_id] || item, "practice", handleWarmupPaperEvaluated);
     });
-    el("btn-warmup-copy-link").addEventListener("click", async () => {
+    bind("btn-warmup-copy-link", "click", async () => {
       const url = el("warmup-mobile-link").href;
       if (!url || url === "#") return;
       try {
@@ -5975,17 +5995,17 @@
         prompt("Copy mobile link:", url);
       }
     });
-    el("warmup-file-input").addEventListener("change", (e) => {
+    bind("warmup-file-input", "change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (file) uploadPaperPhotoFromDesktop("warmup", file, handleWarmupPaperEvaluated);
       e.target.value = "";
     });
-    el("warmup-camera-input").addEventListener("change", (e) => {
+    bind("warmup-camera-input", "change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (file) uploadPaperPhotoFromDesktop("warmup", file, handleWarmupPaperEvaluated);
       e.target.value = "";
     });
-    el("btn-warmup-take-photo").addEventListener("click", (e) => {
+    bind("btn-warmup-take-photo", "click", (e) => {
       if (canUseInAppCamera()) {
         e.preventDefault();
         openInAppCamera("warmup", "warmup-camera-input", handleWarmupPaperEvaluated);
@@ -5993,50 +6013,50 @@
     });
 
     // In-App 2x Auto-Zoom Camera Viewfinder controls
-    el("btn-camera-close").addEventListener("click", closeInAppCamera);
-    el("btn-camera-shutter").addEventListener("click", captureInAppCameraPhoto);
-    el("btn-camera-native-fallback").addEventListener("click", () => {
+    bind("btn-camera-close", "click", closeInAppCamera);
+    bind("btn-camera-shutter", "click", captureInAppCameraPhoto);
+    bind("btn-camera-native-fallback", "click", () => {
       const fallbackId = state.camera.fallbackInputId;
       closeInAppCamera();
       if (fallbackId && el(fallbackId)) el(fallbackId).click();
     });
-    el("camera-zoom-pills").querySelectorAll(".camera-zoom-pill").forEach((btn) => {
+    (el("camera-zoom-pills") ? el("camera-zoom-pills").querySelectorAll(".camera-zoom-pill") : []).forEach((btn) => {
       btn.addEventListener("click", () => applyCameraZoom(Number(btn.dataset.zoom)));
     });
 
     // Teach Lesson controls
-    el("btn-all-started-practice").addEventListener("click", () => startPractice(false));
-    el("btn-all-started-add").addEventListener("click", openAddModal);
-    el("btn-lesson-go-practice").addEventListener("click", () => startPractice(false));
-    el("btn-lesson-next-set").addEventListener("click", startTeachLesson);
+    bind("btn-all-started-practice", "click", () => startPractice(false));
+    bind("btn-all-started-add", "click", openAddModal);
+    bind("btn-lesson-go-practice", "click", () => startPractice(false));
+    bind("btn-lesson-next-set", "click", startTeachLesson);
 
     [1, 2, 3].forEach((n) => {
-      el(`teach-step-btn-${n}`).addEventListener("click", () => setTeachStep(n));
+      bind(`teach-step-btn-${n}`, "click", () => setTeachStep(n));
     });
-    el("btn-teach-read-aloud").addEventListener("click", startReadAloudRecognition);
-    el("btn-teach-skip-read").addEventListener("click", () => setTeachStep(2));
-    el("btn-teach-back-1").addEventListener("click", () => setTeachStep(1));
-    el("btn-teach-to-step-3").addEventListener("click", () => setTeachStep(3));
-    el("btn-teach-back-2").addEventListener("click", () => setTeachStep(2));
+    bind("btn-teach-read-aloud", "click", startReadAloudRecognition);
+    bind("btn-teach-skip-read", "click", () => setTeachStep(2));
+    bind("btn-teach-back-1", "click", () => setTeachStep(1));
+    bind("btn-teach-to-step-3", "click", () => setTeachStep(3));
+    bind("btn-teach-back-2", "click", () => setTeachStep(2));
 
-    el("btn-teach-speak").addEventListener("click", () => speakWord(state.teach.wordData, false, "btn-teach-speak"));
-    el("btn-teach-slow").addEventListener("click", () => speakWord(state.teach.wordData, true, "btn-teach-slow"));
-    el("btn-teach-sentence").addEventListener("click", () => speakSentence(state.teach.wordData));
+    bind("btn-teach-speak", "click", () => speakWord(state.teach.wordData, false, "btn-teach-speak"));
+    bind("btn-teach-slow", "click", () => speakWord(state.teach.wordData, true, "btn-teach-slow"));
+    bind("btn-teach-sentence", "click", () => speakSentence(state.teach.wordData));
 
-    el("btn-teach-recall-speak").addEventListener("click", () => speakWord(state.teach.wordData, false, "btn-teach-recall-speak"));
-    el("btn-teach-recall-slow").addEventListener("click", () => speakWord(state.teach.wordData, true));
-    el("btn-teach-recall-sentence").addEventListener("click", () => speakSentence(state.teach.wordData));
+    bind("btn-teach-recall-speak", "click", () => speakWord(state.teach.wordData, false, "btn-teach-recall-speak"));
+    bind("btn-teach-recall-slow", "click", () => speakWord(state.teach.wordData, true));
+    bind("btn-teach-recall-sentence", "click", () => speakSentence(state.teach.wordData));
 
-    el("btn-teach-speak-mnemonic").addEventListener("click", () => {
+    bind("btn-teach-speak-mnemonic", "click", () => {
       if (state.teach.wordData) speakMnemonic(state.teach.wordData, el("teach-mnemonic-card"));
     });
-    el("btn-toggle-teach-mnemonic-edit").addEventListener("click", () => {
+    bind("btn-toggle-teach-mnemonic-edit", "click", () => {
       el("teach-mnemonic-editor").classList.toggle("hidden");
     });
-    el("btn-cancel-teach-mnemonic").addEventListener("click", () => {
+    bind("btn-cancel-teach-mnemonic", "click", () => {
       el("teach-mnemonic-editor").classList.add("hidden");
     });
-    el("btn-save-teach-mnemonic").addEventListener("click", async () => {
+    bind("btn-save-teach-mnemonic", "click", async () => {
       const w = state.teach.wordData;
       if (!w) return;
       const ok = await saveCustomMnemonic(
@@ -6047,11 +6067,11 @@
       if (ok) await loadTeachWord(w.word_id, state.teach.step);
     });
 
-    el("teach-copy-input").addEventListener("input", updateGuidedCopyLive);
-    el("teach-copy-form").addEventListener("submit", checkGuidedCopy);
-    el("teach-recall-form").addEventListener("submit", submitTeachRecall);
+    bind("teach-copy-input", "input", updateGuidedCopyLive);
+    bind("teach-copy-form", "submit", checkGuidedCopy);
+    bind("teach-recall-form", "submit", submitTeachRecall);
 
-    [el("teach-copy-mode-voice"), el("teach-copy-mode-typing"), el("teach-copy-mode-paper")].forEach((btn) => {
+    [el("teach-copy-mode-voice"), el("teach-copy-mode-typing"), el("teach-copy-mode-paper")].filter(Boolean).forEach((btn) => {
       btn.addEventListener("click", () => {
         if (btn.disabled) return;
         state.teach.step2Mode = btn.dataset.mode;
@@ -6064,34 +6084,34 @@
       });
     });
 
-    el("btn-teach-copy-voice-record").addEventListener("click", () => {
+    bind("btn-teach-copy-voice-record", "click", () => {
       const w = state.teach.wordData;
       if (!w) return;
       toggleVoiceRecording("teach-copy", w, "guided_spell", handleTeachStep2VoiceEvaluated, true);
     });
 
-    el("btn-teach-copy-refresh-qr").addEventListener("click", () => {
+    bind("btn-teach-copy-refresh-qr", "click", () => {
       if (state.teach.wordData) {
         startPaperSession("teach-copy", state.teach.wordData, "guided_copy", handleTeachCopyPaperEvaluated);
       }
     });
-    el("teach-copy-file-input").addEventListener("change", (e) => {
+    bind("teach-copy-file-input", "change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (file) uploadPaperPhotoFromDesktop("teach-copy", file, handleTeachCopyPaperEvaluated);
       e.target.value = "";
     });
-    el("teach-copy-camera-input").addEventListener("change", (e) => {
+    bind("teach-copy-camera-input", "change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (file) uploadPaperPhotoFromDesktop("teach-copy", file, handleTeachCopyPaperEvaluated);
       e.target.value = "";
     });
-    el("btn-teach-copy-take-photo").addEventListener("click", (e) => {
+    bind("btn-teach-copy-take-photo", "click", (e) => {
       if (canUseInAppCamera()) {
         e.preventDefault();
         openInAppCamera("teach-copy", "teach-copy-camera-input", handleTeachCopyPaperEvaluated);
       }
     });
-    el("btn-teach-copy-retry").addEventListener("click", () => {
+    bind("btn-teach-copy-retry", "click", () => {
       if (state.teach.step2Mode === "paper_photo") {
         reopenTeachCopyPaperCapture();
       } else {
@@ -6103,9 +6123,9 @@
         }
       }
     });
-    el("btn-teach-recall-retry-paper").addEventListener("click", reopenTeachRecallPaperCapture);
+    bind("btn-teach-recall-retry-paper", "click", reopenTeachRecallPaperCapture);
 
-    [el("teach-mode-typing"), el("teach-mode-paper"), el("teach-mode-btn-voice")].forEach((btn) => {
+    [el("teach-mode-typing"), el("teach-mode-paper"), el("teach-mode-btn-voice")].filter(Boolean).forEach((btn) => {
       btn.addEventListener("click", () => {
         if (btn.disabled) return;
         state.teach.recallMode = btn.dataset.mode;
@@ -6117,7 +6137,7 @@
       });
     });
 
-    el("btn-teach-voice-record").addEventListener("click", () => {
+    bind("btn-teach-voice-record", "click", () => {
       const w = state.teach.wordData;
       if (!w) return;
       const ctx = w.needs_reteach ? "reteach" : "teaching";
@@ -6126,49 +6146,49 @@
       });
     });
 
-    el("btn-teach-refresh-qr").addEventListener("click", () => {
+    bind("btn-teach-refresh-qr", "click", () => {
       if (state.teach.wordData) {
         const ctx = state.teach.wordData.needs_reteach ? "reteach" : "teaching";
         startPaperSession("teach", state.teach.wordData, ctx, handleTeachPaperEvaluated);
       }
     });
-    el("teach-file-input").addEventListener("change", (e) => {
+    bind("teach-file-input", "change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (file) uploadPaperPhotoFromDesktop("teach", file, handleTeachPaperEvaluated);
       e.target.value = "";
     });
-    el("teach-camera-input").addEventListener("change", (e) => {
+    bind("teach-camera-input", "change", (e) => {
       const file = e.target.files && e.target.files[0];
       if (file) uploadPaperPhotoFromDesktop("teach", file, handleTeachPaperEvaluated);
       e.target.value = "";
     });
-    el("btn-teach-take-photo").addEventListener("click", (e) => {
+    bind("btn-teach-take-photo", "click", (e) => {
       if (canUseInAppCamera()) {
         e.preventDefault();
         openInAppCamera("teach", "teach-camera-input", handleTeachPaperEvaluated);
       }
     });
 
-    el("btn-teach-next-word").addEventListener("click", completeCurrentLessonWordAndAdvance);
+    bind("btn-teach-next-word", "click", completeCurrentLessonWordAndAdvance);
 
     // Ladder & Drawer controls
-    el("ladder-search-input").addEventListener("input", renderLadder);
-    el("btn-refresh-words").addEventListener("click", () => loadWords());
-    el("btn-close-drawer").addEventListener("click", closeWordDrawer);
-    el("drawer-backdrop").addEventListener("click", closeWordDrawer);
+    bind("ladder-search-input", "input", renderLadder);
+    bind("btn-refresh-words", "click", () => loadWords());
+    bind("btn-close-drawer", "click", closeWordDrawer);
+    bind("drawer-backdrop", "click", closeWordDrawer);
 
-    el("btn-drawer-speak").addEventListener("click", () => speakWord(state.wordsById[state.drawerWordId], false));
-    el("btn-drawer-slow").addEventListener("click", () => speakWord(state.wordsById[state.drawerWordId], true));
-    el("btn-drawer-teach").addEventListener("click", () => {
+    bind("btn-drawer-speak", "click", () => speakWord(state.wordsById[state.drawerWordId], false));
+    bind("btn-drawer-slow", "click", () => speakWord(state.wordsById[state.drawerWordId], true));
+    bind("btn-drawer-teach", "click", () => {
       const wid = state.drawerWordId;
       closeWordDrawer();
       if (wid) openSingleWordInTeach(wid);
     });
-    el("btn-drawer-speak-mnemonic").addEventListener("click", () => {
+    bind("btn-drawer-speak-mnemonic", "click", () => {
       const w = state.wordsById[state.drawerWordId];
       if (w) speakMnemonic(w, el("drawer-mnemonic-card"));
     });
-    el("btn-drawer-save-mnemonic").addEventListener("click", async () => {
+    bind("btn-drawer-save-mnemonic", "click", async () => {
       if (!state.drawerWordId) return;
       const ok = await saveCustomMnemonic(
         state.drawerWordId,
@@ -6179,12 +6199,12 @@
     });
 
     // Add Word Modal
-    el("btn-open-add-modal").addEventListener("click", openAddModal);
-    el("btn-close-add-modal").addEventListener("click", closeAddModal);
-    el("add-word-modal").addEventListener("click", (e) => {
+    bind("btn-open-add-modal", "click", openAddModal);
+    bind("btn-close-add-modal", "click", closeAddModal);
+    bind("add-word-modal", "click", (e) => {
       if (e.target === el("add-word-modal")) closeAddModal();
     });
-    [el("add-tab-single"), el("add-tab-bulk")].forEach((btn) => {
+    [el("add-tab-single"), el("add-tab-bulk")].filter(Boolean).forEach((btn) => {
       btn.addEventListener("click", () => {
         const isSingle = btn.dataset.addtab === "single";
         el("add-tab-single").classList.toggle("active", isSingle);
@@ -6193,16 +6213,16 @@
         el("bulk-word-form").classList.toggle("hidden", isSingle);
       });
     });
-    el("single-word-form").addEventListener("submit", submitSingleWord);
-    el("bulk-word-form").addEventListener("submit", submitBulkWords);
+    bind("single-word-form", "submit", submitSingleWord);
+    bind("bulk-word-form", "submit", submitBulkWords);
 
     // Full-Screen Voice Focus Overlay controls
-    el("btn-voice-focus-done").addEventListener("click", () => stopVoiceRecording(false));
-    el("btn-voice-focus-cancel").addEventListener("click", () => stopVoiceRecording(true));
+    bind("btn-voice-focus-done", "click", () => stopVoiceRecording(false));
+    bind("btn-voice-focus-cancel", "click", () => stopVoiceRecording(true));
 
     // Level-Up / Breakthrough Overlay (auto-advances straight to next word!)
-    el("btn-close-levelup").addEventListener("click", closeCelebrationModal);
-    el("levelup-overlay").addEventListener("click", (e) => {
+    bind("btn-close-levelup", "click", closeCelebrationModal);
+    bind("levelup-overlay", "click", (e) => {
       if (e.target === el("levelup-overlay")) closeCelebrationModal();
     });
 
@@ -6232,8 +6252,16 @@
     }
     initVoices();
     initTypingOverridePref();
-    initResponsiveQrDetails();
-    wireEvents();
+    try {
+      initResponsiveQrDetails();
+    } catch (err) {
+      console.error("initResponsiveQrDetails error:", err);
+    }
+    try {
+      wireEvents();
+    } catch (err) {
+      console.error("wireEvents error:", err);
+    }
     if (isStandaloneMode() && typeof window.LocalApiAdapter.init === "function") {
       await window.LocalApiAdapter.init();
     }

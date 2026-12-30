@@ -1,5 +1,5 @@
 /* Offline-First Service Worker for Standalone Spelling Studio PWA. */
-const CACHE_NAME = "spelling-studio-pwa-v13";
+const CACHE_NAME = "spelling-studio-pwa-v14";
 const APP_SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -48,36 +48,17 @@ self.addEventListener("fetch", (event) => {
   // Never intercept external API calls (Gemini API, home backup sync, etc.)
   if (url.origin !== self.location.origin) return;
 
-  // Network-First with Cache Fallback for curriculum.json so weekly updates auto-deliver!
-  if (url.pathname.endsWith("/curriculum.json") || url.pathname.endsWith("curriculum.json")) {
-    event.respondWith(
-      fetch(req)
-        .then((networkResp) => {
-          if (networkResp && networkResp.ok) {
-            const copy = networkResp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return networkResp;
-        })
-        .catch(() => caches.match(req))
-    );
-    return;
-  }
-
-  // Cache-First with background refresh for static app shell assets
+  // Network-First with Cache Fallback for ALL same-origin assets (HTML, JS, CSS, curriculum.json)
+  // so index.html and spelling.js are never version-skewed when online, while staying 100% offline-capable.
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkFetch = fetch(req)
-        .then((networkResp) => {
-          if (networkResp && networkResp.ok) {
-            const copy = networkResp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return networkResp;
-        })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
+    fetch(req, { cache: "no-cache" })
+      .then((networkResp) => {
+        if (networkResp && networkResp.ok) {
+          const copy = networkResp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return networkResp;
+      })
+      .catch(() => caches.match(req))
   );
 });

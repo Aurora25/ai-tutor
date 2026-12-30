@@ -129,10 +129,25 @@
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     const cropFactor = Math.max(1, cameraState.digitalZoomFactor || 1);
-    const sw = vw / cropFactor;
-    const sh = vh / cropFactor;
-    const sx = (vw - sw) / 2;
-    const sy = (vh - sh) / 2;
+    const stageRect = video.getBoundingClientRect();
+    const stageAspect = stageRect.width > 0 && stageRect.height > 0 ? stageRect.width / stageRect.height : 16 / 9;
+    const videoAspect = vw / vh;
+
+    let visW;
+    let visH;
+    if (videoAspect > stageAspect) {
+      visH = vh / cropFactor;
+      visW = visH * stageAspect;
+    } else {
+      visW = vw / cropFactor;
+      visH = visW / stageAspect;
+    }
+
+    // Center single-word framing window (82% width x 28% height) + ~10% safety padding
+    const sw = Math.min(vw, visW * Math.min(1, 0.82 * 1.12));
+    const sh = Math.min(vh, visH * Math.min(1, 0.28 * 1.35));
+    const sx = Math.max(0, (vw - sw) / 2);
+    const sy = Math.max(0, (vh - sh) / 2);
 
     const maxEdge = 1600;
     const scale = Math.min(1, maxEdge / Math.max(sw, sh));

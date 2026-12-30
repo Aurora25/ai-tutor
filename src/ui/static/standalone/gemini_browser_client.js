@@ -391,10 +391,11 @@
       `Target spelling word: "${String(targetWord || "").trim().toLowerCase()}"`,
       `Priority reversal letters to check: ${revList}`,
       "CRITICAL RULES:",
-      "1. Transcribe the EXACT literal letters written by the child into `transcribed_work` (never auto-correct a misspelled word!).",
-      "2. Set `is_answer_correct` to true ONLY if the exact letters match the target word (case-insensitive).",
-      "3. Check for Grade 1 mirror reversals (b/d, p/q, n/u, s/z) and report any in `detected_reversals`.",
-      "4. Keep `encouraging_feedback` short, warm, and Grade-1 friendly (1 sentence).",
+      "1. This photo may come from a notebook page with other words nearby at the edges. Focus ONLY on the single centered, most prominent handwritten word inside the frame; ignore stray or partial letters peeking in from neighboring words at the photo edges.",
+      "2. Transcribe the EXACT literal letters written by the child into `transcribed_work` (never auto-correct a misspelled word!).",
+      "3. Set `is_answer_correct` to true ONLY if the exact letters match the target word (case-insensitive).",
+      "4. Check for Grade 1 mirror reversals (b/d, p/q, n/u, s/z) and report any in `detected_reversals`.",
+      "5. Keep `encouraging_feedback` short, warm, and Grade-1 friendly (1 sentence).",
     ].join("\n");
 
     const res = await callGeminiGenerateContent({

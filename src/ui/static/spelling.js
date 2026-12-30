@@ -60,6 +60,10 @@
     sessionLevelUps: 0,
     editingUnitObj: null,
     userExplicitlySelectedMock: false,
+    sessionReview: {
+      scope: "warmup", // 'warmup' | 'teach'
+      index: 0,
+    },
     cooldownTimer: null,
     celebrationOnClose: null,
     parentGateCallback: null,
@@ -105,6 +109,7 @@
       lessonWords: [],
       remainingIds: [],
       completedIds: new Set(),
+      completedRecords: [],
       wordId: null,
       wordData: null,
       step: 1,
@@ -640,10 +645,25 @@
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     const cropFactor = Math.max(1, state.camera.digitalZoomFactor || 1);
-    const sw = vw / cropFactor;
-    const sh = vh / cropFactor;
-    const sx = (vw - sw) / 2;
-    const sy = (vh - sh) / 2;
+    const stageRect = video.getBoundingClientRect();
+    const stageAspect = stageRect.width > 0 && stageRect.height > 0 ? stageRect.width / stageRect.height : 16 / 9;
+    const videoAspect = vw / vh;
+
+    let visW;
+    let visH;
+    if (videoAspect > stageAspect) {
+      visH = vh / cropFactor;
+      visW = visH * stageAspect;
+    } else {
+      visW = vw / cropFactor;
+      visH = visW / stageAspect;
+    }
+
+    // Center single-word framing window (82% width x 28% height) + ~10% safety padding
+    const sw = Math.min(vw, visW * Math.min(1, 0.82 * 1.12));
+    const sh = Math.min(vh, visH * Math.min(1, 0.28 * 1.35));
+    const sx = Math.max(0, (vw - sw) / 2);
+    const sy = Math.max(0, (vh - sh) / 2);
 
     const maxEdge = 1600;
     const scale = Math.min(1, maxEdge / Math.max(sw, sh));
@@ -2625,8 +2645,9 @@
     const row1 = document.createElement("div");
     row1.className = "compare-row";
     const lbl1 = document.createElement("div");
-    lbl1.className = "compare-row-label";
-    lbl1.textContent = "You wrote";
+    lbl1.className = "compare-symbol-badge sym-attempt";
+    lbl1.setAttribute("aria-label", "You wrote");
+    lbl1.innerHTML = '<span class="sym-emoji" aria-hidden="true">✏️</span><span class="sym-sub">You</span>';
     const tiles1 = document.createElement("div");
     tiles1.className = "letter-diff-row";
     if (!sub.length) {
@@ -2645,8 +2666,9 @@
     const row2 = document.createElement("div");
     row2.className = "compare-row";
     const lbl2 = document.createElement("div");
-    lbl2.className = "compare-row-label";
-    lbl2.textContent = "Correct word";
+    lbl2.className = "compare-symbol-badge sym-correct";
+    lbl2.setAttribute("aria-label", "Correct word");
+    lbl2.innerHTML = '<span class="sym-emoji" aria-hidden="true">✅</span><span class="sym-sub">Right</span>';
     const tiles2 = document.createElement("div");
     tiles2.className = "letter-diff-row";
     for (let i = 0; i < tgt.length; i += 1) {
@@ -3239,6 +3261,88 @@
     return state.warmup.items[state.warmup.index] || null;
   }
 
+  function getCompletedReviewRecords(scope) {
+    if (scope === "teach") {
+      return (state.teach.completedRecords || []).filter(Boolean);
+    }
+    return (state.warmup.results || []).filter(Boolean);
+  }
+
+  function syncReviewArrows(scope) {
+    const records = getCompletedReviewRecords(scope);
+    const hasRecords = records.length > 0;
+    const prevBtn = el(scope === "teach" ? "teach-review-prev" : "warmup-review-prev");
+    const nextBtn = el(scope === "teach" ? "teach-review-next" : "warmup-review-next");
+    if (prevBtn) {
+      prevBtn.classList.toggle("hidden", !hasRecords);
+      prevBtn.disabled = !hasRecords;
+    }
+    if (nextBtn) {
+      nextBtn.classList.toggle("hidden", !hasRecords);
+      nextBtn.disabled = true;
+    }
+  }
+
+  function renderSessionReviewModal() {
+    const scope = state.sessionReview.scope;
+    const records = getCompletedReviewRecords(scope);
+    if (!records.length) {
+      closeSessionReviewModal();
+      return;
+    }
+    const idx = Math.max(0, Math.min(state.sessionReview.index, records.length - 1));
+    state.sessionReview.index = idx;
+    const rec = records[idx];
+
+    el("session-review-title").textContent = `Word ${idx + 1} of ${records.length} (Completed)`;
+    el("btn-review-prev").disabled = idx <= 0;
+    el("btn-review-next").disabled = idx >= records.length - 1;
+
+    const statusEl = el("session-review-status");
+    if (rec.is_correct) {
+      statusEl.className = "feedback-hero compact-hero";
+      statusEl.textContent = rec.overridden
+        ? `✅ "${rec.word}" — Marked Correct by Parent`
+        : `✅ Great job! "${rec.word}"`;
+    } else {
+      statusEl.className = "feedback-hero compact-hero warn";
+      statusEl.textContent = `❌ "${rec.word}"`;
+    }
+
+    const photoWrap = el("session-review-photo-wrap");
+    const photoImg = el("session-review-photo");
+    if (rec.photo_url) {
+      photoImg.src = rec.photo_url;
+      photoWrap.classList.remove("hidden");
+    } else {
+      photoWrap.classList.add("hidden");
+    }
+
+    const cmpEl = el("session-review-compare");
+    renderLetterDiff(cmpEl, null, rec.word, rec.submitted_text || (rec.is_correct ? rec.word : ""), rec.word_obj || null);
+
+    const ovWrap = el("session-review-override-wrap");
+    const ovMsg = el("session-review-override-msg");
+    ovMsg.classList.add("hidden");
+    ovMsg.textContent = "";
+    const canOverride = Boolean(!rec.is_correct && rec.attempt_id);
+    ovWrap.classList.toggle("hidden", !canOverride);
+  }
+
+  function openSessionReviewModal(scope, index = null) {
+    const records = getCompletedReviewRecords(scope);
+    if (!records.length) return;
+    state.sessionReview.scope = scope;
+    state.sessionReview.index =
+      typeof index === "number" ? Math.max(0, Math.min(index, records.length - 1)) : records.length - 1;
+    renderSessionReviewModal();
+    el("session-review-modal").classList.remove("hidden");
+  }
+
+  function closeSessionReviewModal() {
+    el("session-review-modal").classList.add("hidden");
+  }
+
   function renderWarmupDots() {
     const bar = el("warmup-progress-dots");
     bar.innerHTML = "";
@@ -3246,12 +3350,20 @@
       const dot = document.createElement("span");
       const res = state.warmup.results[idx];
       let cls = "w-dot";
-      if (res) cls += res.is_correct ? " correct" : " missed";
+      if (res) cls += res.is_correct ? " correct clickable" : " missed clickable";
       else if (idx === state.warmup.index) cls += " current";
       dot.className = cls;
-      dot.title = `Word ${idx + 1}`;
+      dot.title = res ? `Review Word ${idx + 1}: ${res.word}` : `Word ${idx + 1}`;
+      if (res) {
+        dot.addEventListener("click", () => {
+          const completed = getCompletedReviewRecords("warmup");
+          const pos = completed.indexOf(res);
+          if (pos >= 0) openSessionReviewModal("warmup", pos);
+        });
+      }
       bar.appendChild(dot);
     });
+    syncReviewArrows("warmup");
   }
 
   function showCooldownCard(nextAvailableAt, remainingSeconds) {
@@ -3438,11 +3550,19 @@
     saveCurrentSessionSnapshot();
 
     const prevRec = state.warmup.results[state.warmup.index];
+    const photoUrl =
+      (submission && submission.image_url) || (prevRec && prevRec.photo_url) || null;
     state.warmup.results[state.warmup.index] = {
+      word_id: fullWord.word_id,
       word: fullWord.word,
       is_correct: isCorrect || (prevRec && prevRec.is_correct),
       retried: Boolean(state.warmup.isRetry || (prevRec && prevRec.retried)),
       leveled_up: Boolean(progression.leveled_up || (prevRec && prevRec.leveled_up)),
+      submitted_text: submittedText,
+      attempt_id: (result.attempt && result.attempt.attempt_id) || (prevRec && prevRec.attempt_id) || null,
+      photo_url: photoUrl,
+      word_obj: fullWord,
+      overridden: Boolean(prevRec && prevRec.overridden),
     };
     renderWarmupDots();
 
@@ -3712,15 +3832,21 @@
       const dot = document.createElement("span");
       const isDone = state.teach.completedIds.has(wid);
       const isCurr = wid === state.teach.wordId;
-      dot.className = `l-dot${isDone ? " done" : isCurr ? " current" : ""}`;
-      dot.title = `Word ${idx + 1}`;
+      const recIdx = (state.teach.completedRecords || []).findIndex((r) => r.word_id === wid);
+      dot.className = `l-dot${isDone ? " done" : isCurr ? " current" : ""}${recIdx >= 0 ? " clickable" : ""}`;
+      dot.title = recIdx >= 0 ? `Review Word ${idx + 1}` : `Word ${idx + 1}`;
+      if (recIdx >= 0) {
+        dot.addEventListener("click", () => openSessionReviewModal("teach", recIdx));
+      }
       dots.appendChild(dot);
     });
+    syncReviewArrows("teach");
   }
 
   async function startTeachLesson() {
     state.sessionTokensEarned = 0;
     state.sessionLevelUps = 0;
+    state.teach.completedRecords = [];
     showView("teach");
     state.teach.lessonMode = true;
     el("teach-lesson-complete").classList.add("hidden");
@@ -4322,6 +4448,20 @@
       parts.push({ text: `🪙 +${tokens} Treasure`, cls: "" });
       flyCoinsToTreasure(tokens, el("teach-recall-hero"));
     }
+    const existingRecIdx = (state.teach.completedRecords || []).findIndex((r) => r.word_id === w.word_id);
+    const teachRec = {
+      word_id: w.word_id,
+      word: w.word,
+      is_correct: isCorrect,
+      submitted_text: submittedText,
+      attempt_id: (result.attempt && result.attempt.attempt_id) || null,
+      photo_url: (submission && submission.image_url) || null,
+      word_obj: w,
+      overridden: false,
+    };
+    if (existingRecIdx >= 0) state.teach.completedRecords[existingRecIdx] = teachRec;
+    else state.teach.completedRecords.push(teachRec);
+    renderLessonProgressBar();
     renderHudTreasure();
     if (parts.length) {
       microEl.classList.remove("hidden");
@@ -5320,6 +5460,7 @@
       }
       const modalClosers = [
         ["parent-gate-modal", closeParentGateModal],
+        ["session-review-modal", closeSessionReviewModal],
         ["treasure-history-modal", closeTreasureModal],
         ["parent-unit-briefing-modal", closeUnitBriefingModal],
         ["unit-editor-modal", closeUnitEditorModal],
@@ -5374,6 +5515,65 @@
       if (unitName) maybeShowUnitBriefing(unitName, { force: true });
     });
     el("btn-summary-units").addEventListener("click", () => showView("target"));
+
+    // Finished-Word Review Arrows & Modal
+    el("warmup-review-prev").addEventListener("click", () => openSessionReviewModal("warmup"));
+    el("teach-review-prev").addEventListener("click", () => openSessionReviewModal("teach"));
+    el("btn-review-prev").addEventListener("click", () => {
+      state.sessionReview.index -= 1;
+      renderSessionReviewModal();
+    });
+    el("btn-review-next").addEventListener("click", () => {
+      state.sessionReview.index += 1;
+      renderSessionReviewModal();
+    });
+    el("btn-close-session-review").addEventListener("click", closeSessionReviewModal);
+    el("session-review-modal").addEventListener("click", (e) => {
+      if (e.target === el("session-review-modal")) closeSessionReviewModal();
+    });
+    el("btn-review-parent-override").addEventListener("click", () => {
+      const records = getCompletedReviewRecords(state.sessionReview.scope);
+      const rec = records[state.sessionReview.index];
+      if (!rec || !rec.attempt_id) return;
+      requestParentApproval(async () => {
+        const msgEl = el("session-review-override-msg");
+        try {
+          const resp = await spellingFetch("/api/spelling/attempt/override", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              word_id: rec.word_id,
+              attempt_id: rec.attempt_id,
+              override_correct: true,
+            }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok) {
+            msgEl.textContent = data.error || "Could not override attempt.";
+            msgEl.classList.remove("hidden");
+            return;
+          }
+          rec.is_correct = true;
+          rec.overridden = true;
+          const prog = data.progression || {};
+          const extraTokens = Number(prog.effort_tokens_awarded || 0);
+          if (extraTokens > 0) state.sessionTokensEarned += extraTokens;
+          if (prog.leveled_up) state.sessionLevelUps += 1;
+          renderHudTreasure();
+          if (state.sessionReview.scope === "warmup") {
+            renderWarmupDots();
+            saveCurrentSessionSnapshot();
+          } else {
+            renderLessonProgressBar();
+          }
+          renderSessionReviewModal();
+          loadWords().catch(() => {});
+        } catch {
+          msgEl.textContent = "Network error while overriding.";
+          msgEl.classList.remove("hidden");
+        }
+      });
+    });
 
     // 4-Digit Parent PIN Gate Modal
     el("btn-close-parent-gate").addEventListener("click", closeParentGateModal);

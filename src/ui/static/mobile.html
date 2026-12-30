@@ -36,9 +36,9 @@
       display: flex; align-items: center; justify-content: center; padding: 24px;
     }
     .camera-guide-box {
-      width: min(86vw, 440px); height: min(36vh, 210px);
-      border: 2.5px dashed rgba(255,255,255,0.78); border-radius: 20px;
-      box-shadow: 0 0 0 9999px rgba(11,17,32,0.36);
+      width: 82%; max-width: 460px; height: 28%; min-height: 110px; max-height: 210px;
+      border: 2.5px solid rgba(255,255,255,0.92); border-radius: 18px;
+      box-shadow: 0 0 0 9999px rgba(15,23,42,0.55);
       display: flex; align-items: flex-end; justify-content: center; padding-bottom: 10px;
     }
     .camera-guide-label {
@@ -138,7 +138,7 @@
       <video id="camera-video" class="camera-video" autoplay playsinline muted></video>
       <div class="camera-guide-overlay" aria-hidden="true">
         <div class="camera-guide-box">
-          <span class="camera-guide-label">Center your word inside the box</span>
+          <span class="camera-guide-label">Center 1 word inside the box</span>
         </div>
       </div>
     </div>

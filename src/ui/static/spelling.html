@@ -222,7 +222,11 @@
             <div class="row" style="gap:8px; flex-wrap:wrap;">
               <span id="warmup-mode-emblem" class="mode-emblem emblem-paper">✏️ Write</span>
               <span id="practice-word-level-badge" class="word-lvl-pill" title="Current word level">🌰 New (L0)</span>
-              <div id="warmup-progress-dots" class="warmup-dot-bar" aria-label="Practice progress"></div>
+              <div class="review-nav-wrap">
+                <button id="warmup-review-prev" class="review-arrow-btn hidden" type="button" title="Review previous finished word" aria-label="Review previous finished word">◀</button>
+                <div id="warmup-progress-dots" class="warmup-dot-bar" aria-label="Practice progress"></div>
+                <button id="warmup-review-next" class="review-arrow-btn hidden" type="button" title="Review next finished word" aria-label="Review next finished word">▶</button>
+              </div>
             </div>
             <div class="row" style="gap:6px;">
               <button id="btn-warmup-parent-tip" class="btn btn-secondary btn-compact hidden" type="button" title="Parent Coaching Tip for this Unit">👨‍👩‍👦 Tip</button>
@@ -422,7 +426,11 @@
             <strong id="teach-lesson-label" style="font-size:0.98rem; color:var(--text-primary);">Lesson 1 · Word 1 of 10</strong>
             <button id="btn-teach-parent-tip" class="btn btn-secondary btn-compact hidden" type="button" title="Parent Coaching Tip for this Unit" style="padding:3px 9px; font-size:0.78rem;">👨‍👩‍👦 Tip</button>
           </div>
-          <div id="teach-lesson-dots" class="lesson-dot-strip" aria-label="Lesson progress"></div>
+          <div class="review-nav-wrap">
+            <button id="teach-review-prev" class="review-arrow-btn hidden" type="button" title="Review previous finished word" aria-label="Review previous finished word">◀</button>
+            <div id="teach-lesson-dots" class="lesson-dot-strip" aria-label="Lesson progress"></div>
+            <button id="teach-review-next" class="review-arrow-btn hidden" type="button" title="Review next finished word" aria-label="Review next finished word">▶</button>
+          </div>
         </div>
       </div>
 
@@ -1616,6 +1624,37 @@
   </div>
 
   <!-- ============================================================
+       FINISHED WORD REVIEW MODAL (PAST COMPLETED WORDS ONLY)
+       ============================================================ -->
+  <div id="session-review-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="session-review-title">
+    <div class="briefing-modal-card">
+      <div class="row-between modal-sticky-header" style="gap:8px; margin-bottom:12px;">
+        <div class="row" style="gap:6px;">
+          <button id="btn-review-prev" class="review-arrow-btn" type="button" aria-label="Previous completed word">◀</button>
+          <strong id="session-review-title" style="font-size:0.98rem;">Word 1 of 1 (Completed)</strong>
+          <button id="btn-review-next" class="review-arrow-btn" type="button" aria-label="Next completed word">▶</button>
+        </div>
+        <button id="btn-close-session-review" class="btn btn-secondary btn-compact" type="button">✕ Back to Current Word</button>
+      </div>
+
+      <div id="session-review-status" class="feedback-hero compact-hero" style="margin-bottom:12px;"></div>
+
+      <div id="session-review-photo-wrap" class="review-photo-wrap hidden" style="margin-bottom:12px;">
+        <img id="session-review-photo" class="review-polaroid-img" alt="Handwritten work" />
+      </div>
+
+      <div id="session-review-compare" class="word-compare-stack" style="margin-bottom:12px;"></div>
+
+      <div id="session-review-override-wrap" class="hidden" style="margin-top:10px; text-align:center;">
+        <button id="btn-review-parent-override" class="btn btn-secondary btn-compact" type="button">
+          ✓ Parent: Actually Correct
+        </button>
+        <div id="session-review-override-msg" class="hint-text hidden" style="font-size:0.82rem; margin-top:6px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================
        IN-APP 2x AUTO-ZOOM CAMERA VIEWFINDER MODAL
        ============================================================ -->
   <div id="camera-viewfinder-modal" class="camera-modal hidden" role="dialog" aria-modal="true" aria-label="Paper Camera Viewfinder">
@@ -1628,7 +1667,7 @@
       <video id="camera-video" class="camera-video" autoplay playsinline muted></video>
       <div class="camera-guide-overlay" aria-hidden="true">
         <div class="camera-guide-box">
-          <span class="camera-guide-label">Center your word inside the box</span>
+          <span class="camera-guide-label">Center 1 word inside the box</span>
         </div>
       </div>
     </div>

@@ -350,6 +350,7 @@ def build_grading_prompt(
         spelling_instructions = f"""
 SPELLING PAPER-PHOTO RULES (CRITICAL):
 - Target spelling word: {json.dumps(target_word, ensure_ascii=False)}
+- This photo may come from a notebook page with other words nearby at the edges. Focus ONLY on the single centered, most prominent handwritten word inside the frame; ignore stray or partial letters peeking in from neighboring words at the photo edges.
 - In `transcribed_work`, put ONLY the exact literal letters the child wrote on the paper (for example "thier" or "ship"), with NO auto-correction and NO extra commentary.
 - Exact letter order matters for spelling (case-insensitive). If any letter is missing, extra, swapped, or wrong, set `is_answer_correct=false`.
 - Still carefully inspect each letter for Grade 1 mirror reversals (especially b/d, p/q, n/u, m/w, s/z, and {json.dumps(watch_reversals)}). If a letter is visibly reversed (e.g., 'b' written facing left like 'd'), record the reversal in `detected_reversals`, set `needs_remediation=true`, and select the matching `remediation_id` from AVAILABLE REMEDIATION DRILLS.

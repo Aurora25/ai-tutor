@@ -92,7 +92,7 @@ class StandalonePwaParityAndBuildTests(unittest.TestCase):
 
         sw_js = (STANDALONE_DIR / "sw.js").read_text(encoding="utf-8")
         self.assertIn("curriculum.json", sw_js)
-        self.assertIn("spelling-studio-pwa-v18", sw_js)
+        self.assertIn("spelling-studio-pwa-v19", sw_js)
 
         # Standalone /api/bootstrap must set vision.default_mode so UI never gets stuck on mock
         bootstrap_vision_match = re.search(
@@ -219,7 +219,7 @@ class StandalonePwaParityAndBuildTests(unittest.TestCase):
             self.assertGreaterEqual(len(drills), 9)
             self.assertEqual(len(curriculum["tiers"]), 6)
             self.assertIn("curriculum.json", sw_js)
-            self.assertIn("spelling-studio-pwa-v18", sw_js)
+            self.assertIn("spelling-studio-pwa-v19", sw_js)
 
             # 5. Privacy guarantee: zero case-insensitive occurrences of personal name in public PWA bundle
             for check_file in [

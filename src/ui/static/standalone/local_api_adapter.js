@@ -970,6 +970,11 @@
         }
       );
 
+      if (curProg && Number(curProg.mastery_level || 0) > Number(progression.updated_progress.mastery_level || 0)) {
+        progression.updated_progress.mastery_level = Number(curProg.mastery_level);
+        progression.level_after = Number(curProg.mastery_level);
+      }
+
       const savedAttempt = await db.overrideAttemptCorrect(attemptId, {
         new_level_after: progression.level_after,
         leveled_up: progression.leveled_up,

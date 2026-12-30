@@ -3630,12 +3630,34 @@
       });
     } else {
       paperRes.classList.add("hidden");
+      const warmupVoiceOvBtn = el("btn-warmup-voice-override");
+      if (warmupVoiceOvBtn) {
+        warmupVoiceOvBtn.classList.add("hidden");
+        warmupVoiceOvBtn.onclick = null;
+      }
       if (!isCorrect) {
         diffWrap.classList.remove("hidden");
         renderLetterDiff(el("warmup-diff-tiles"), evaluation.letter_diff, fullWord.word, submittedText, fullWord);
         el("warmup-diff-caption").textContent = "Spot the difference in the highlighted letters!";
+        if (warmupVoiceOvBtn && attemptId) {
+          warmupVoiceOvBtn.classList.remove("hidden");
+          warmupVoiceOvBtn.onclick = () => {
+            requestParentApproval(async () => {
+              const overridden = await overrideAttemptAsCorrect(attemptId, fullWord.word_id);
+              if (overridden) applyWarmupResult(overridden, null);
+            });
+          };
+        }
       } else {
         diffWrap.classList.add("hidden");
+      }
+    }
+
+    if (submission) {
+      const warmupVoiceOvBtn = el("btn-warmup-voice-override");
+      if (warmupVoiceOvBtn) {
+        warmupVoiceOvBtn.classList.add("hidden");
+        warmupVoiceOvBtn.onclick = null;
       }
     }
 
@@ -4047,6 +4069,7 @@
     el("teach-copy-paper-result").classList.add("hidden");
     el("teach-copy-mnemonic-card").classList.add("hidden");
     el("teach-copy-retry-bar").classList.add("hidden");
+    el("btn-teach-copy-parent-override").classList.add("hidden");
     el("btn-teach-check-copy").classList.remove("hidden");
     el("teach-copy-next-bar").classList.add("hidden");
     setVoiceStatus("teach-copy", "");
@@ -4182,6 +4205,8 @@
     }
     if (mode !== "paper_photo") closePaperSession("teach-copy");
     if (mode !== "voice_spelling") stopVoiceRecording(true);
+    const step2Ov = el("btn-teach-copy-parent-override");
+    if (step2Ov) step2Ov.classList.add("hidden");
   }
 
   function handleTeachStep2VoiceEvaluated(data) {
@@ -4194,9 +4219,11 @@
 
     const fb = el("teach-copy-feedback");
     const diffWrap = el("teach-copy-diff-wrap");
+    const step2Ov = el("btn-teach-copy-parent-override");
     if (isCorrect) {
       diffWrap.classList.add("hidden");
       el("teach-copy-retry-bar").classList.add("hidden");
+      if (step2Ov) step2Ov.classList.add("hidden");
       el("teach-copy-voice-area").classList.add("hidden");
       el("teach-copy-form").classList.add("hidden");
       el("teach-copy-live-tiles").classList.add("hidden");
@@ -4214,6 +4241,7 @@
       renderLetterDiff(el("teach-copy-diff-tiles"), ev.letter_diff, w.word, spelled, w);
       el("teach-copy-diff-caption").textContent = "Spot the difference in the highlighted letters!";
       el("teach-copy-retry-bar").classList.remove("hidden");
+      if (step2Ov) step2Ov.classList.remove("hidden");
     }
   }
 
@@ -4445,12 +4473,34 @@
       });
     } else {
       paperRes.classList.add("hidden");
+      const recallVoiceOvBtn = el("btn-teach-recall-voice-override");
+      if (recallVoiceOvBtn) {
+        recallVoiceOvBtn.classList.add("hidden");
+        recallVoiceOvBtn.onclick = null;
+      }
       if (!isCorrect) {
         diffWrap.classList.remove("hidden");
         renderLetterDiff(el("teach-recall-diff-tiles"), ev.letter_diff, w.word, submitted, w);
         el("teach-recall-diff-caption").textContent = "Spot the difference in the highlighted letters!";
+        if (recallVoiceOvBtn && attemptId) {
+          recallVoiceOvBtn.classList.remove("hidden");
+          recallVoiceOvBtn.onclick = () => {
+            requestParentApproval(async () => {
+              const overridden = await overrideAttemptAsCorrect(attemptId, w.word_id);
+              if (overridden) applyTeachRecallResult(overridden, null);
+            });
+          };
+        }
       } else {
         diffWrap.classList.add("hidden");
+      }
+    }
+
+    if (submission) {
+      const recallVoiceOvBtn = el("btn-teach-recall-voice-override");
+      if (recallVoiceOvBtn) {
+        recallVoiceOvBtn.classList.add("hidden");
+        recallVoiceOvBtn.onclick = null;
       }
     }
 
@@ -4823,6 +4873,28 @@
             ${Number(a.effort_tokens_awarded || 0) > 0 ? `<span style="color:#B45309; font-weight:700;">+${a.effort_tokens_awarded}🪙</span>` : ""}
           </div>
         `;
+        if (!isHit && a.attempt_id) {
+          const rightCol = row.lastElementChild;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-parent-override drawer-override-btn";
+          btn.textContent = "🛡️ Actually Correct";
+          btn.addEventListener("click", () => {
+            requestParentApproval(async () => {
+              btn.disabled = true;
+              btn.textContent = "Updating...";
+              const overridden = await overrideAttemptAsCorrect(a.attempt_id, wordObj.word_id);
+              if (overridden) {
+                await Promise.all([loadWords(), loadHome()]);
+                await openWordDrawer(wordId);
+              } else {
+                btn.disabled = false;
+                btn.textContent = "🛡️ Actually Correct";
+              }
+            });
+          });
+          if (rightCol) rightCol.appendChild(btn);
+        }
         listEl.appendChild(row);
       });
     }
@@ -6110,6 +6182,11 @@
         openInAppCamera("teach-copy", "teach-copy-camera-input", handleTeachCopyPaperEvaluated);
       }
     });
+    bind("btn-teach-copy-parent-override", "click", () => {
+      requestParentApproval(() =>
+        handleTeachStep2VoiceEvaluated({ is_correct: true, evaluation: { is_correct: true }, audio_evaluation: {} })
+      );
+    });
     bind("btn-teach-copy-retry", "click", () => {
       if (state.teach.step2Mode === "paper_photo") {
         reopenTeachCopyPaperCapture();
@@ -6117,6 +6194,7 @@
         el("teach-copy-feedback").classList.add("hidden");
         el("teach-copy-diff-wrap").classList.add("hidden");
         el("teach-copy-retry-bar").classList.add("hidden");
+        el("btn-teach-copy-parent-override").classList.add("hidden");
         if (state.teach.step2Mode === "voice_spelling" && state.teach.wordData) {
           toggleVoiceRecording("teach-copy", state.teach.wordData, "guided_spell", handleTeachStep2VoiceEvaluated, true);
         }

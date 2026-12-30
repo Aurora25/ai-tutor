@@ -3803,3 +3803,23 @@ summary {
 .mnemonic-spotlight.mnemonic-empty-compact .row-between {
   justify-content: center;
 }
+
+/* ============================================================
+   PARENT OVERRIDE BUTTONS ON VOICE/TYPED DIFFS & WORD DRAWER
+   ============================================================ */
+#btn-warmup-voice-override,
+#btn-teach-recall-voice-override {
+  display: inline-flex;
+  margin: 10px auto 0;
+}
+
+#btn-warmup-voice-override.hidden,
+#btn-teach-recall-voice-override.hidden {
+  display: none;
+}
+
+.drawer-override-btn {
+  margin-top: 6px;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+}

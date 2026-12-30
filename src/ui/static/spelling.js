@@ -3992,7 +3992,6 @@
     // Step 1: See & Hear
     renderPhonicsChunks(el("teach-phonics-chunks"), wordObj);
     const hasSentence = Boolean(wordObj.example_sentence);
-    el("btn-teach-sentence").classList.toggle("hidden", !hasSentence);
     el("btn-teach-recall-sentence").classList.toggle("hidden", !hasSentence);
     el("teach-example-sentence").textContent = hasSentence ? `"${wordObj.example_sentence}"` : "";
     el("teach-tip-text").textContent = wordObj.teaching_tip || "";
@@ -6038,10 +6037,6 @@
     bind("btn-teach-back-1", "click", () => setTeachStep(1));
     bind("btn-teach-to-step-3", "click", () => setTeachStep(3));
     bind("btn-teach-back-2", "click", () => setTeachStep(2));
-
-    bind("btn-teach-speak", "click", () => speakWord(state.teach.wordData, false, "btn-teach-speak"));
-    bind("btn-teach-slow", "click", () => speakWord(state.teach.wordData, true, "btn-teach-slow"));
-    bind("btn-teach-sentence", "click", () => speakSentence(state.teach.wordData));
 
     bind("btn-teach-recall-speak", "click", () => speakWord(state.teach.wordData, false, "btn-teach-recall-speak"));
     bind("btn-teach-recall-slow", "click", () => speakWord(state.teach.wordData, true));

@@ -79,7 +79,16 @@ def build_curriculum_bundle(root_dir: Path, grade_level: int = 1) -> dict:
     }
 
 
-def rewrite_html_for_standalone(html: str) -> str:
+def _extract_sw_asset_version(sw_path: Path) -> str:
+    """Extract version suffix (e.g. 'v16') from CACHE_NAME in sw.js for asset cache-busting."""
+    if not sw_path.is_file():
+        return "v1"
+    text = sw_path.read_text(encoding="utf-8")
+    m = re.search(r'CACHE_NAME\s*=\s*["\'][^"\']*?(v\d+)["\']', text)
+    return m.group(1) if m else "v1"
+
+
+def rewrite_html_for_standalone(html: str, *, asset_version: str = "") -> str:
     """Rewrite /static/ paths to relative ./static/ and inject standalone scripts + SW registration."""
     out = html
     # Rewrite /static/... -> ./static/... in href and src attributes
@@ -87,14 +96,19 @@ def rewrite_html_for_standalone(html: str) -> str:
     # Rewrite manifest href to ./manifest.json (served at PWA root)
     out = out.replace('href="./static/manifest.json"', 'href="./manifest.json"')
 
+    ver_qs = f"?v={asset_version}" if asset_version else ""
+    if ver_qs:
+        for asset in ("./static/styles.css", "./static/spelling.css", "./static/spelling.js"):
+            out = out.replace(f'"{asset}"', f'"{asset}{ver_qs}"')
+
     # Inject standalone flag + local engine/DB/Gemini/API scripts right before spelling.js
     script_tags = [
         "  <script>window.SPELLING_STANDALONE = true;</script>",
-        *[f'  <script src="{src}"></script>' for src in STANDALONE_SCRIPTS],
+        *[f'  <script src="{src}{ver_qs}"></script>' for src in STANDALONE_SCRIPTS],
     ]
     injection = "\n".join(script_tags) + "\n"
 
-    target_tag = '<script src="./static/spelling.js"></script>'
+    target_tag = f'<script src="./static/spelling.js{ver_qs}"></script>'
     if target_tag in out:
         out = out.replace(target_tag, f"{injection}  {target_tag}", 1)
     else:
@@ -165,10 +179,11 @@ def build_standalone_pwa(
         encoding="utf-8",
     )
 
-    # 2. Rewrite spelling.html -> index.html
+    # 2. Rewrite spelling.html -> index.html (with ?v=<sw_version> cache-busting on JS/CSS)
+    asset_version = _extract_sw_asset_version(standalone_src / "sw.js")
     spelling_html = (static_src / "spelling.html").read_text(encoding="utf-8")
     (out_dir / "index.html").write_text(
-        rewrite_html_for_standalone(spelling_html),
+        rewrite_html_for_standalone(spelling_html, asset_version=asset_version),
         encoding="utf-8",
     )
 

@@ -2757,6 +2757,7 @@
   }
 
   function renderPhonicsChunks(container, wordObj) {
+    if (!container || !wordObj) return;
     container.innerHTML = "";
     const word = String(wordObj.word || "");
     const chunks =
@@ -4101,6 +4102,9 @@
       // Step 2 (Spell Aloud): default to Voice Spelling if enabled, else Typing, else Paper!
       closePaperSession("teach");
       closePaperSession("teach-copy");
+      if (state.teach.wordData) {
+        renderPhonicsChunks(el("teach-copy-phonics-chunks"), state.teach.wordData);
+      }
       const mods = getEnabledModalities();
       const noKeyFallback = isStandaloneNoKeyFallback();
       if (mods.voice && !state.geminiRateLimited && !noKeyFallback) {

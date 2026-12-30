@@ -1,5 +1,5 @@
 /* Offline-First Service Worker for Standalone Spelling Studio PWA. */
-const CACHE_NAME = "spelling-studio-pwa-v15";
+const CACHE_NAME = "spelling-studio-pwa-v16";
 const APP_SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -59,6 +59,6 @@ self.addEventListener("fetch", (event) => {
         }
         return networkResp;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });

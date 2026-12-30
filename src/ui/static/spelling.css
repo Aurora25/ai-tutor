@@ -3789,3 +3789,17 @@ summary {
   border: 1.5px solid #86EFAC;
   color: #166534;
 }
+
+/* ============================================================
+   COMPACT 1-LINE MNEMONIC LINK WHEN WORD HAS NO MNEMONIC
+   ============================================================ */
+.mnemonic-spotlight.mnemonic-empty-compact {
+  padding: 6px 12px;
+  background: transparent;
+  border: 1.5px dashed var(--border-subtle);
+  box-shadow: none;
+}
+
+.mnemonic-spotlight.mnemonic-empty-compact .row-between {
+  justify-content: center;
+}

@@ -3977,26 +3977,33 @@
     renderPhonicsChunks(el("teach-phonics-chunks"), wordObj);
     const hasSentence = Boolean(wordObj.example_sentence);
     el("btn-teach-sentence").classList.toggle("hidden", !hasSentence);
-    el("btn-teach-copy-sentence").classList.toggle("hidden", !hasSentence);
     el("btn-teach-recall-sentence").classList.toggle("hidden", !hasSentence);
     el("teach-example-sentence").textContent = hasSentence ? `"${wordObj.example_sentence}"` : "";
     el("teach-tip-text").textContent = wordObj.teaching_tip || "";
 
     const m = getMnemonicInfo(wordObj);
+    const mnCardWrap = el("teach-mnemonic-card");
+    const editBtn = el("btn-toggle-teach-mnemonic-edit");
     el("btn-teach-speak-mnemonic").classList.toggle("hidden", !m.hasAny);
     const teachVis = el("teach-mnemonic-visual");
     if (m.hasAny) {
+      if (mnCardWrap) mnCardWrap.classList.remove("mnemonic-empty-compact");
+      if (editBtn) editBtn.textContent = "✏️ Edit Trick";
       teachVis.classList.remove("hidden");
       teachVis.innerHTML = renderMnemonicVisualStageHtml(wordObj);
     } else {
+      if (mnCardWrap) mnCardWrap.classList.add("mnemonic-empty-compact");
+      if (editBtn) editBtn.textContent = "✏️ Add Trick";
       teachVis.classList.add("hidden");
       teachVis.innerHTML = "";
     }
     const disp = el("teach-mnemonic-display");
     if (m.activeText) {
+      disp.classList.remove("hidden");
       disp.innerHTML = escHtml(shortMnemonicCue(wordObj));
     } else {
-      disp.innerHTML = `<span class="hint-text" style="font-size:0.9rem;">Add a short memory trick for "${escHtml(wordObj.word)}"</span>`;
+      disp.classList.add("hidden");
+      disp.innerHTML = "";
     }
 
     const contrastBox = el("teach-contrast-box");
@@ -4152,8 +4159,7 @@
     el("teach-copy-paper-area").classList.toggle("hidden", mode !== "paper_photo");
     const badge = el("teach-copy-mode-policy-badge");
     if (badge) {
-      badge.className = "policy-badge typing-turn";
-      badge.textContent = mode === "voice_spelling" ? "🎤 Spell aloud!" : "⌨️ Type copy!";
+      badge.className = "policy-badge typing-turn hidden";
     }
     if (mode !== "paper_photo") closePaperSession("teach-copy");
     if (mode !== "voice_spelling") stopVoiceRecording(true);
@@ -4172,6 +4178,9 @@
     if (isCorrect) {
       diffWrap.classList.add("hidden");
       el("teach-copy-retry-bar").classList.add("hidden");
+      el("teach-copy-voice-area").classList.add("hidden");
+      el("teach-copy-form").classList.add("hidden");
+      el("teach-copy-live-tiles").classList.add("hidden");
       fb.className = "feedback-hero compact-hero";
       fb.textContent = `🎉 Great spelling! "${w.word}"`;
       fb.classList.remove("hidden");
@@ -4297,6 +4306,9 @@
     fb.className = "feedback-hero compact-hero";
     fb.textContent = `🎉 Nice copy! "${w.word}"`;
     fb.classList.remove("hidden");
+    el("teach-copy-voice-area").classList.add("hidden");
+    el("teach-copy-form").classList.add("hidden");
+    el("teach-copy-live-tiles").classList.add("hidden");
     el("btn-teach-check-copy").classList.add("hidden");
     el("teach-copy-next-bar").classList.remove("hidden");
     playChime("correct");
@@ -6010,10 +6022,6 @@
     el("btn-teach-speak").addEventListener("click", () => speakWord(state.teach.wordData, false, "btn-teach-speak"));
     el("btn-teach-slow").addEventListener("click", () => speakWord(state.teach.wordData, true, "btn-teach-slow"));
     el("btn-teach-sentence").addEventListener("click", () => speakSentence(state.teach.wordData));
-
-    el("btn-teach-copy-speak").addEventListener("click", () => speakWord(state.teach.wordData, false, "btn-teach-copy-speak"));
-    el("btn-teach-copy-slow").addEventListener("click", () => speakWord(state.teach.wordData, true, "btn-teach-copy-slow"));
-    el("btn-teach-copy-sentence").addEventListener("click", () => speakSentence(state.teach.wordData));
 
     el("btn-teach-recall-speak").addEventListener("click", () => speakWord(state.teach.wordData, false, "btn-teach-recall-speak"));
     el("btn-teach-recall-slow").addEventListener("click", () => speakWord(state.teach.wordData, true));

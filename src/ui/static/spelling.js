@@ -2802,7 +2802,10 @@
     }
     dots.forEach((d) => {
       const dot = document.createElement("span");
-      const isHit = d === true || d === 1 || d === "correct" || d === "●" || d === "hit";
+      const isHit =
+        typeof d === "object" && d !== null
+          ? Boolean(d.is_correct) || d.symbol === "●"
+          : d === true || d === 1 || d === "correct" || d === "●" || d === "hit";
       dot.className = `t-dot ${isHit ? "hit" : "miss"}`;
       dot.title = isHit ? "Correct" : "Missed";
       container.appendChild(dot);

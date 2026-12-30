@@ -3823,3 +3823,45 @@ summary {
   padding: 4px 10px;
   font-size: 0.76rem;
 }
+
+/* ============================================================
+   MOBILE CENTERING & OVERFLOW GUARD FOR MODALS (#session-review-modal)
+   ============================================================ */
+html,
+body {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+
+.modal-backdrop {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+.briefing-modal-card,
+#session-review-modal .briefing-modal-card {
+  width: 100%;
+  max-width: 520px;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+.modal-sticky-header {
+  flex-wrap: wrap;
+}
+
+#session-review-compare,
+.word-compare-stack {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+}
+
+@media (max-width: 540px) {
+  .briefing-modal-card,
+  #session-review-modal .briefing-modal-card {
+    padding: 16px 14px;
+  }
+}
